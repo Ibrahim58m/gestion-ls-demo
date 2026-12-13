@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gestion LS — démo</title>
+<meta name="claude:search" content="Application web de démonstration pour gérer les clients d’un service de liaisons spécialisées (LS), raccordés à des centres de distribution ONU équipés de switchs 48 ports. Connexion avec rôles, recherche globale, tableau de bord, clients avec débit, topologie du réseau, façade des switchs, équipements, historique des pannes et disponibilité, journal et administration ; la résiliation éteint le port du switch en SSH (simulé). Style salle de contrôle, gris acier, noir et rouge alarme. Outil de gestion de parc réseau, type IPAM ou DCIM simplifié.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#14171a);--panel:light-dark(#d5dbe0,#22282d);--card:light-dark(#fff,#1c2024);--ink:light-dark(#0d0f11,#eef1f3);--mut:light-dark(#56606a,#9ba5ae);--line:light-dark(#c3cad0,#353c43);--red:#e8251a;--ok:light-dark(#178a48,#3cc279);--warn:light-dark(#c96f00,#f5a524);--off:light-dark(#e8251a,#ff4b3e);--free:light-dark(#fff,#2c3238)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}.view{padding:28px 0 56px}.mut{color:var(--mut)}.sample{font-size:13px;color:var(--mut)}.m0{margin:0}.m8{margin:8px 0 0}.note{font-size:14px;color:var(--mut);margin:12px 0 0}.h2{font-size:22px;margin:32px 0 12px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,.node:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}.danger{background:var(--red);color:#fff;border-color:var(--red)}button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);width:100%}textarea{padding:10px 12px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+table{width:100%;border-collapse:collapse;background:var(--card)}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600;background:var(--panel)}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;border:1px solid var(--line);white-space:nowrap}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);border:1px solid var(--line);flex:none}
+.s-actif{--c:var(--ok)}.s-panne{--c:var(--warn)}.s-eteint{--c:var(--off)}.s-libre{--c:var(--free)}
+.vh{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:20px}.vh h1{font-size:clamp(28px,4vw,44px)}.key{display:flex;gap:8px 18px;flex-wrap:wrap;font-size:14px;margin-top:12px;align-items:center}.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.tbl{border-radius:12px;overflow:hidden;border:1px solid var(--line)}td .act{display:flex;gap:6px;flex-wrap:wrap}td button{min-height:40px;padding:0 12px;font-size:14px}.panel{background:var(--panel);border-radius:14px;padding:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:700px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.5em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+body.out>header,body.out>main{display:none}body:not(.out) #login{display:none}
+</style><script>try{document.documentElement.classList.add(localStorage.getItem('gls-theme')==='dark'?'dk':'lt')}catch(e){document.documentElement.classList.add('lt')}
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body class="out">
+
+<style>#login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}#login .art{background:var(--navy);border-right:5px solid var(--gold);color:#fff;padding:48px;display:flex;flex-direction:column;justify-content:space-between;gap:28px}#login .art h1{font-size:clamp(36px,5vw,52px);line-height:1.05}#login .art p{color:#c3cfe3;max-width:30em}#login .art svg:not(.logo){width:100%;max-width:580px;height:auto}#login .art svg.logo{width:60px;height:60px}#lF{align-self:center;justify-self:center;width:min(400px,100%);padding:40px 20px;display:grid;gap:14px}#lF h2{font-size:28px}#lF label{font-size:14px;font-weight:600;display:grid;gap:6px}.demo{display:flex;gap:8px;flex-wrap:wrap}.demo button{flex:1 1 140px}@media(max-width:820px){#login{grid-template-columns:minmax(0,1fr)}#login .art{padding:28px 20px}}</style>
+<section id="login">
+<div class="art"><div class="brand"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="10" fill="#fff"/><path d="M32 16V30M32 30L18 44M32 30L46 44M32 30V46" stroke="#1b3866" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="15" r="7" fill="#f5b301"/><circle cx="17" cy="46" r="6" fill="#1b3866"/><circle cx="32" cy="48" r="6" fill="#1b3866"/><circle cx="47" cy="46" r="6" fill="#1b3866"/></svg><span><b>Gestion LS</b><small>LIAISONS SPÉCIALISÉES</small></span></div>
+<svg viewBox="0 0 560 300" aria-hidden="true"><defs><pattern id="pp" width="7" height="8" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#3cc279"/></pattern></defs><g fill="none" stroke="#7f9cc9" stroke-width="1.5"><path d="M280 50V80H100V110M280 50V110M280 80H460V110M100 150V175H60V200M100 175H150V200M280 150V175H240V200M280 175H330V200M460 150V175H420V200M460 175H510V200"/></g><rect x="200" y="10" width="160" height="40" rx="8" fill="#f5b301"/><text x="280" y="35" fill="#1b3866" font-weight="700" font-size="14" text-anchor="middle" font-family="Inter,sans-serif">Serveur de gestion</text><g fill="#132a50" stroke="#5f7fb3"><rect x="30" y="110" width="140" height="40" rx="8"/><rect x="210" y="110" width="140" height="40" rx="8"/><rect x="390" y="110" width="140" height="40" rx="8"/></g><g fill="#c9d1d8" font-size="13" text-anchor="middle" font-family="Inter,sans-serif"><text x="100" y="135">ONU Centre</text><text x="280" y="135">ONU Nord</text><text x="460" y="135">ONU Sud</text></g><g fill="#132a50" stroke="#5f7fb3"><rect x="20" y="200" width="80" height="56" rx="6"/><rect x="110" y="200" width="80" height="56" rx="6"/><rect x="200" y="200" width="80" height="56" rx="6"/><rect x="290" y="200" width="80" height="56" rx="6"/><rect x="380" y="200" width="80" height="56" rx="6"/><rect x="470" y="200" width="80" height="56" rx="6"/></g><g fill="url(#pp)"><rect x="28" y="214" width="64" height="15"/><rect x="118" y="214" width="64" height="15"/><rect x="208" y="214" width="64" height="15"/><rect x="298" y="214" width="64" height="15"/><rect x="388" y="214" width="64" height="15"/><rect x="478" y="214" width="64" height="15"/></g><g fill="#e8251a"><rect x="63" y="222" width="5" height="5"/><rect x="161" y="214" width="5" height="5"/><rect x="420" y="222" width="5" height="5"/></g><g fill="#f5a524"><rect x="245" y="214" width="5" height="5"/></g></svg>
+<div><h1>Clients LS, ONU et switchs au même endroit.</h1><p>Suivez chaque liaison spécialisée jusqu’à son port, et résiliez en éteignant le port directement depuis le site.</p></div></div>
+<form id="lF" autocomplete="off"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2>Connexion</h2><button type="button" class="thm thm2" data-a="theme" aria-label="Changer de thème"></button></div>
+<label>Identifiant<input id="lU" autocomplete="username"></label>
+<label>Mot de passe<input id="lP" type="password" autocomplete="current-password"></label>
+<div class="err" id="lE" style="color:var(--red);font-size:14px;font-weight:600"></div>
+<button class="pri" type="submit">Se connecter</button>
+<p class="sample m0">Comptes de démonstration : <b>admin</b> / admin (tous les droits) · <b>tech</b> / tech (lecture seule)</p>
+<div class="demo"><button type="button" data-a="demo" data-v="admin">Entrer en admin</button><button type="button" data-a="demo" data-v="tech">Entrer en technicien</button></div>
+</form></section>
+
+<style>header{background:var(--navy);color:#fff;border-bottom:4px solid var(--gold)}header .wrap{display:flex;align-items:center;gap:14px 24px;min-height:96px;flex-wrap:wrap;padding-block:12px}.brand{display:flex;align-items:center;gap:16px;color:#fff;text-decoration:none}.logo{width:60px;height:60px;flex:none;box-shadow:0 2px 8px rgb(0 0 0/.25);border-radius:10px}.brand b{display:block;font:700 clamp(22px,2.6vw,30px)/1.1 Inter,sans-serif;letter-spacing:-.01em}.brand small{display:block;color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.32em;margin-top:6px}.gs{position:relative;flex:1 1 260px;max-width:440px;margin-left:auto}.gs input{background:rgb(255 255 255/.1);border-color:rgb(255 255 255/.25);color:#fff;min-height:42px;border-radius:8px}.gs input::placeholder{color:#b8c6dd}.gr{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgb(16 24 40/.25);max-height:70vh;overflow:auto;z-index:15;padding:4px 0}.gr h4{font-size:11px;color:var(--mut);margin:10px 12px 4px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.gr button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:transparent;min-height:44px;padding:6px 12px;font-weight:600;font-size:15px;color:var(--title)}.gr button.on,.gr button:hover{background:var(--panel)}.gr small{display:block;color:var(--mut);font-size:12px;font-weight:400}.who{display:flex;align-items:center;gap:10px;font-size:14px;flex-wrap:wrap}.pill{border:1px solid rgb(255 255 255/.3);border-radius:99px;padding:7px 16px;background:rgb(255 255 255/.08);font-weight:500}.who button{background:transparent;color:#fff;border-color:rgb(255 255 255/.3);min-height:40px;font-size:14px;font-weight:500;border-radius:8px}.live{width:12px;height:12px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px rgb(34 197 94/.2)}
+.tabs{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:6;box-shadow:0 1px 3px rgb(16 24 40/.06)}nav{display:flex;overflow-x:auto;gap:4px}nav a{color:var(--mut);text-decoration:none;padding:15px 18px 12px;white-space:nowrap;font-weight:500;font-size:16px;flex:none;border-bottom:3px solid transparent}nav a:hover{color:var(--title)}nav a.on{color:var(--title);font-weight:700;border-bottom-color:var(--gold)}nav a::before{content:attr(data-i);margin-right:7px;opacity:.75}
+.crumb{font-size:15px;color:var(--mut);padding-top:22px}.crumb b{color:var(--title)}footer{background:var(--navy);color:#e6ecf6;text-align:center;padding:22px 20px;font-size:15px}body.out>.tabs,body.out>footer{display:none}</style>
+<header><div class="wrap"><a class="brand" href="#tableau"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="10" fill="#fff"/><path d="M32 16V30M32 30L18 44M32 30L46 44M32 30V46" stroke="#1b3866" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="15" r="7" fill="#f5b301"/><circle cx="17" cy="46" r="6" fill="#1b3866"/><circle cx="32" cy="48" r="6" fill="#1b3866"/><circle cx="47" cy="46" r="6" fill="#1b3866"/></svg><span><b>Gestion LS</b><small>LIAISONS SPÉCIALISÉES</small></span></a>
+<div class="gs"><input id="gq" type="search" placeholder="Rechercher : client, IP, switch, port…  (Ctrl+K)" aria-label="Recherche globale" autocomplete="off" role="combobox" aria-controls="gr" aria-expanded="false"><div id="gr" class="gr" role="listbox" hidden></div></div>
+<div class="who" id="who"></div></div></header>
+<div class="tabs"><div class="wrap"><nav id="nav"><a href="#tableau" data-i="◫">Tableau de bord</a><a href="#clients" data-i="◉">Clients</a><a href="#topologie" data-i="⌥">Topologie</a><a href="#switchs" data-i="▦">Switchs</a><a href="#equipements" data-i="⬡">Équipements</a><a href="#pannes" data-i="⚠">Pannes</a><a href="#journal" data-i="≡">Journal</a><a href="#admin" id="navAdmin" data-i="⚙">Administration</a></nav></div></div>
+<main><div class="wrap crumb" id="crumb"></div>
+
+<style>.dash{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px}@media(max-width:860px){.dash{grid-template-columns:minmax(0,1fr)}}.read{background:#0d0f11;color:#fff;border-radius:14px;padding:28px;display:flex;flex-direction:column;gap:22px}.big{font:700 clamp(72px,11vw,128px)/1 "Inter Tight",sans-serif}.kf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.kf div{border-top:1px solid #3a4148;padding-top:10px}.kf b{display:block;font:600 30px/1.1 "Inter Tight",sans-serif}.kf b.r{color:#ff5a4f}.kf span{font-size:13px;color:#aab3bb}.strips{display:grid;gap:16px}.strip h2{font-size:18px;margin-bottom:12px}.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px;padding:4px 0}.bar .t{height:14px;background:var(--card);border-radius:4px;overflow:hidden}.bar .t i{display:block;height:100%;background:var(--ink)}.bar .t i.hot{background:var(--red)}.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}.alerts{list-style:none;margin:0;padding:0;display:grid;gap:8px}.alerts li{background:var(--card);border-radius:8px;padding:8px 8px 8px 14px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.alerts li span{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.alerts button{min-height:40px;font-size:14px}</style>
+<section id="v-tableau" class="view" hidden><div class="wrap">
+<div class="vh"><div><h1 id="dTitle">Réseau LS</h1><p class="mut m8" id="dSub"></p></div><button class="pri" data-a="poll">Interroger les switchs (SNMP)</button></div>
+<div class="dash"><div class="read"><div><div class="big" id="dBig"></div><div style="font-size:18px">clients LS actifs</div></div><div class="kf" id="dKf"></div><p class="sample m0" style="color:#aab3bb">Données fictives de démonstration · dernière interrogation SNMP : <span id="dPoll"></span></p></div>
+<div class="strips"><div class="panel strip"><h2>Alertes</h2><ul class="alerts" id="dAl"></ul></div><div class="panel strip"><h2>File d’attente</h2><ul class="alerts" id="dQ"></ul></div><div class="panel strip"><h2>Occupation des ports par switch</h2><div id="dSw"></div></div><div class="panel strip"><h2>Clients actifs par débit</h2><div id="dDeb"></div></div><div class="panel strip"><h2>Installations par année</h2><div id="dYr"></div></div><div class="panel strip"><h2>Dernières actions</h2><ul class="alerts" id="dLast"></ul></div></div></div>
+</div></section>
+
+<style>.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}.tools input{flex:3 1 240px;width:auto}.tools select{flex:1 1 150px;width:auto}.count{font-size:14px;color:var(--mut);margin:8px 2px 12px}.sub{font-size:13px;color:var(--mut)}th button{all:unset;cursor:pointer;font-weight:600}th button:focus-visible{outline:2px solid var(--red)}.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;font-size:14px;flex-wrap:wrap}</style>
+<section id="v-clients" class="view" hidden><div class="wrap">
+<div class="vh"><h1>Clients</h1><div class="btns m0"><button data-a="exp">Exporter CSV</button><span id="cAdmin" style="display:contents"></span></div></div>
+<div class="tools"><input id="q" type="search" placeholder="Rechercher un nom, une IP, une adresse, un ID…" aria-label="Rechercher"><select id="fType" aria-label="Type de LS"><option value="">Tous les types</option><option>P/P</option><option>Internet</option></select><select id="fStat" aria-label="Statut"><option value="">Tous les statuts</option><option value="a">Actifs</option><option value="r">Résiliés</option></select><select id="fOnu" aria-label="ONU"></select><select id="fDeb" aria-label="Débit"><option value="">Tous les débits</option></select></div>
+<div class="count" id="cCount"></div>
+<div class="tbl"><table class="stack"><thead id="cHead"></thead><tbody id="cBody"></tbody></table></div>
+<div class="pager" id="pager"></div>
+</div></section>
+
+<style>.topo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}.topo svg{display:block;width:100%;height:auto}.node{cursor:pointer;outline:none}.node rect.b{fill:var(--card);stroke:var(--ink);stroke-width:1.5}.node rect.b.ko{stroke:var(--red);stroke-width:3;stroke-dasharray:6 4}.node rect.b.sus{stroke:var(--warn);stroke-width:3;stroke-dasharray:3 3}.node:hover rect.b,.node:focus rect.b{stroke:var(--red);stroke-width:3}</style>
+<section id="v-topologie" class="view" hidden><div class="wrap">
+<div class="vh"><div><h1>Topologie du réseau</h1><p class="mut m8">Cliquez sur un ONU pour voir ses clients, ou sur un switch pour ouvrir sa façade.</p></div><button class="pri" data-a="poll">Interroger les switchs (SNMP)</button></div>
+<div class="topo"><div class="scroll" id="tSvg"></div></div>
+<div class="key"><span class="tag s-actif"><span class="dot"></span>Port actif</span><span class="tag s-libre"><span class="dot"></span>Libre</span><span class="tag s-eteint"><span class="dot"></span>Éteint</span><span class="tag s-panne"><span class="dot"></span>En panne</span><span class="sample">Cadre rouge pointillé : switch injoignable · orange : sans réponse, à confirmer</span></div>
+</div></section>
+
+<style>.swgrid{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px;align-items:start}@media(max-width:1000px){.swgrid{grid-template-columns:minmax(0,1fr)}}.face{background:#1b1f23;color:#e6eaee;border-radius:12px;padding:18px;min-width:760px}.face h3{font-size:20px}.face .s-actif{--c:#3cc279}.face .s-panne{--c:#f5a524}.face .s-eteint{--c:#ff4b3e}.face .s-libre{--c:#59626b}.face .btns button{background:#2a3036;color:#e6eaee;border-color:#4a525a;min-height:40px;font-size:14px}.ports{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:5px;margin-top:16px;background:#0d0f11;padding:10px;border-radius:8px}.pt{min-height:44px;padding:0;border-radius:4px;border:2px solid #4a525a;background:#2a3036;color:#e6eaee;font:600 12px Inter,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.pt i{width:12px;height:6px;border-radius:2px;background:var(--c)}.pt.sel{border-color:#fff;box-shadow:0 0 0 2px var(--red)}.face .key .tag{color:#e6eaee;border-color:#4a525a}.ko-b{background:#3a1512;color:#ffb3ad;border-radius:8px;padding:8px 12px;margin-top:12px;font-size:14px;font-weight:600}.panel h2{font-size:20px}dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:12px 0;font-size:15px}dt{color:var(--mut)}dd{margin:0;font-weight:500;overflow-wrap:anywhere}.hist{list-style:none;padding:0;margin:8px 0 0;font-size:14px;display:grid;gap:6px}.hist li{background:var(--card);border-radius:8px;padding:8px 10px}.swtop{display:flex;gap:10px;flex-wrap:wrap}.swtop select{width:auto;flex:1 1 220px}</style>
+<section id="v-switchs" class="view" hidden><div class="wrap">
+<div class="vh"><h1>Switchs</h1><div class="swtop"><select id="swSel" aria-label="Choisir un switch"></select><button class="pri" data-a="poll">Interroger (SNMP)</button></div></div>
+<div class="swgrid"><div class="scroll"><div class="face" id="face"></div></div><div class="panel" id="pPanel"></div></div>
+</div></section>
+
+<style>.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}.card{background:var(--panel);border-radius:14px;padding:18px}.card h3{font-size:20px}.kv{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:14px}.kv b{font:600 22px "Inter Tight",sans-serif;display:block}</style>
+<section id="v-equipements" class="view" hidden><div class="wrap">
+<div class="vh"><div><h1>Équipements</h1><p class="mut m8">Centres de distribution (ONU) et switchs. Chaque nouveau switch reçoit automatiquement ses 48 ports.</p></div><div class="btns m0" id="eqBtns"></div></div>
+<h2 class="h2">Centres de distribution (ONU)</h2><div class="cards" id="onuCards"></div>
+<h2 class="h2">Switchs</h2><div class="tbl"><table class="stack"><thead><tr><th>Switch</th><th>ONU</th><th>Marque / modèle</th><th>IP de gestion</th><th>Ports occupés</th><th>État</th><th>Dernière sauvegarde</th><th>Actions</th></tr></thead><tbody id="swBody"></tbody></table></div>
+</div></section>
+
+<section id="v-journal" class="view" hidden><div class="wrap">
+<div class="vh"><div><h1>Journal des actions</h1><p class="mut m8">Chaque commande envoyée aux switchs est enregistrée : qui, quand, quel équipement, quel résultat.</p></div><button data-a="jexp">Exporter CSV</button></div>
+<div class="tools"><input id="jq" type="search" placeholder="Rechercher une action, un switch, un utilisateur…" aria-label="Rechercher dans le journal"><select id="jr" aria-label="Résultat"><option value="">Tous les résultats</option><option value="1">Réussis</option><option value="0">Échecs</option></select></div>
+<div class="count" id="jCount"></div>
+<div class="tbl"><table class="stack"><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Équipement</th><th>Résultat</th></tr></thead><tbody id="jBody"></tbody></table></div>
+</div></section>
+
+<style>.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:start}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}.vh2{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}#cfgF label{display:block;margin-top:12px;font-size:14px;font-weight:600}#cfgF label input,#cfgF label select{margin-top:6px;font-weight:400}#cfgF .chk{display:flex;gap:10px;align-items:center;font-weight:400}.chk input{width:22px;min-height:22px;margin:0;flex:none}</style>
+<style>.okf{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;background:#0d0f11;color:#fff;border-radius:14px;padding:22px;margin-bottom:16px}.okf div{border-top:1px solid #3a4148;padding-top:10px}.okf b{display:block;font:600 30px/1.1 "Inter Tight",sans-serif}.okf b.r{color:#ff5a4f}.okf span{font-size:13px;color:#aab3bb}.bar.w{grid-template-columns:7.5em minmax(0,1fr) 9.5em}.ograph{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:20px}@media(max-width:860px){.ograph{grid-template-columns:minmax(0,1fr)}}</style>
+<section id="v-pannes" class="view" hidden><div class="wrap">
+<div class="vh"><div><h1 id="oTitle">Historique des pannes</h1><p class="mut m8" id="oSub"></p></div><div class="btns m0"><select id="oWin" aria-label="Période" style="width:auto"><option value="7">7 derniers jours</option><option value="30" selected>30 derniers jours</option><option value="90">90 derniers jours</option></select><button data-a="oexp">Exporter CSV</button></div></div>
+<div class="okf" id="oKf"></div>
+<div class="ograph"><div class="panel strip"><h2>Temps d’arrêt par switch</h2><div id="oAv"></div></div><div class="panel strip"><h2>Causes les plus fréquentes</h2><div id="oCa"></div></div></div>
+<div class="tools"><input id="oq" type="search" placeholder="Rechercher un équipement, un client, une cause…" aria-label="Rechercher une panne"><select id="ot" aria-label="Type de panne"><option value="">Tous les types</option><option value="sw">Switch injoignable</option><option value="port">Lien client coupé</option></select><select id="os" aria-label="Statut de la panne"><option value="">En cours et résolues</option><option value="c">En cours</option><option value="r">Résolues</option></select></div>
+<div class="count" id="oCount"></div>
+<div class="tbl"><table class="stack"><thead><tr><th>Début</th><th>Fin</th><th>Durée</th><th>Équipement</th><th>Type</th><th>Clients touchés</th><th>Cause</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="oBody"></tbody></table></div>
+</div></section>
+
+<section id="v-admin" class="view" hidden><div class="wrap">
+<div class="vh"><div><h1>Administration</h1><p class="mut m8">Comptes utilisateurs et paramètres de connexion aux switchs.</p></div><button data-a="reset">Réinitialiser la démo</button></div>
+<div class="two"><div><div class="vh2"><h2 style="font-size:22px">Utilisateurs</h2><button class="pri" data-a="useradd">+ Ajouter un utilisateur</button></div><div class="tbl"><table class="stack"><thead><tr><th>Identifiant</th><th>Nom</th><th>Rôle</th><th>Dernière connexion</th><th>Actions</th></tr></thead><tbody id="uBody"></tbody></table></div>
+<p class="note">Dans la version finale, les mots de passe sont chiffrés sur le serveur et jamais affichés.</p></div>
+<form class="panel" id="cfgF"><h2 style="font-size:22px">Paramètres</h2>
+<label>Compte SSH utilisé sur les switchs<input id="cUser" autocomplete="off"></label>
+<label>Interrogation SNMP automatique<select id="cSnmp"><option value="1">Toutes les minutes</option><option value="5">Toutes les 5 minutes</option><option value="15">Toutes les 15 minutes</option><option value="30">Toutes les 30 minutes</option></select></label>
+<label>Seuil d’alerte d’occupation d’un switch (%)<input id="cSeuil" type="number" min="50" max="100" inputmode="numeric"></label>
+<label class="chk"><input type="checkbox" id="cBk"> Sauvegarder la configuration avant chaque modification</label>
+<label>Démo : simuler une panne sur un switch<select id="cDown"></select></label><label>Démo : type de panne<select id="cDt"><option value="ping">Coupure totale (courant, uplink)</option><option value="ssh">SSH bloqué, le switch répond au ping</option><option value="snmp">SNMP seul en panne</option></select></label><p class="note">Après avoir choisi une panne, lancez deux interrogations SNMP : le switch passe « sans réponse », puis « injoignable ». Remettez « Aucun » puis interrogez pour voir son retour et l’exécution de la file d’attente.</p>
+<p class="note">Le mot de passe SSH est stocké chiffré sur le serveur, il n’est jamais envoyé au navigateur.</p>
+<div class="btns"><button class="pri" type="submit">Enregistrer</button></div></form></div>
+</div></section>
+</main>
+<footer>© 2026 Gestion LS — Service des liaisons spécialisées · Démonstration avec données fictives</footer>
+
+<style>.ov{position:fixed;inset:0;background:rgb(0 0 0/.55);display:grid;place-items:center;padding:16px;z-index:20}.ov[hidden]{display:none}.md{background:var(--card);border-radius:14px;padding:24px;width:min(660px,100%);max-height:calc(100vh - 32px);overflow:auto}.md h3{font-size:24px;margin-bottom:6px}.md label{display:block;margin-top:12px;font-size:14px;font-weight:600}.md label input,.md label select,.md label textarea{margin-top:6px;font-weight:400}.md .chk{display:flex;gap:10px;align-items:center;font-weight:400}.md .tbl{margin-top:12px;max-height:260px;overflow:auto}.term{background:#0b0d0f;color:#cfe8d6;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:14px;border-radius:8px;margin-top:14px;white-space:pre-wrap;min-height:120px;max-height:340px;overflow:auto}.term .e{color:#ff6b61;font-weight:700}.term .k{color:#7ee2a8;font-weight:700}.term .w{color:#8b96a0}.err{color:var(--red);font-size:14px;margin-top:8px;font-weight:600}.cfgpre{max-height:380px;overflow:auto;background:#0b0d0f;color:#cfe8d6;padding:14px;border-radius:8px;font-size:13px}#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0d0f11;color:#fff;padding:12px 18px;border-radius:10px;font-weight:600;z-index:30;box-shadow:0 6px 24px rgb(0 0 0/.3);max-width:calc(100% - 32px)}#toast[hidden]{display:none}</style>
+<div class="ov" id="ov" hidden><div class="md" id="md" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status" hidden></div>
+
+<style>
+:root{--bg:light-dark(#f3f5f9,#0d1628);--panel:light-dark(#eef2f8,#172440);--card:light-dark(#fff,#121f38);--ink:light-dark(#1f2b40,#e6ecf6);--mut:light-dark(#5b6678,#a3b3ca);--line:light-dark(#dde3ec,#25365a);--title:light-dark(#1b3866,#f1f5fb);--navy:#1b3866;--gold:#f5b301;--btn:light-dark(#1b3866,#2f5aa0);--barc:light-dark(#1b3866,#7fa6e6);--free:light-dark(#fff,#2a3a57);--red:#d92d20;--off:light-dark(#d92d20,#ff6b5f)}
+body,h1,h2,h3,input,select,button,textarea{font-family:Inter,system-ui,sans-serif}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,.node:focus-visible{outline-color:var(--gold)}
+button{border-radius:8px;color:var(--title)}.pri{background:var(--btn);border-color:var(--btn);color:#fff}.danger{color:#fff}input,select,textarea{border-radius:8px}
+th{background:var(--panel);color:var(--title);font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}td{border-bottom-color:var(--line)}
+.tbl{border-radius:10px;background:var(--card);box-shadow:0 1px 2px rgb(16 24 40/.06)}
+.view{padding:18px 0 64px}
+.vh{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--title);border-radius:8px;padding:28px 32px;margin-bottom:32px;align-items:center;box-shadow:0 1px 2px rgb(16 24 40/.05)}
+.vh h1{color:var(--title);font-size:clamp(26px,3vw,34px);font-weight:700;line-height:1.15;letter-spacing:-.01em}.vh .mut{font-size:17px}
+.h2,.strip h2,.panel>h2,.vh2 h2,#cfgF h2{display:inline-block;font:700 15px/1.2 Inter,sans-serif!important;text-transform:uppercase;letter-spacing:.1em;color:var(--title);padding-bottom:9px;border-bottom:3px solid var(--gold);margin:0 0 18px}
+.h2{margin-top:36px}
+.panel,.card,.topo{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 2px rgb(16 24 40/.05)}
+.card h3{color:var(--title);font-weight:700}.kv b{font-family:Inter,sans-serif;font-weight:700;color:var(--title)}
+.bar .t{background:var(--panel)}.bar .t i{background:var(--barc)}.bar .t i.hot{background:var(--red)}
+.alerts li,.hist li{background:var(--panel)}
+.read,.okf{background:var(--navy);border-radius:10px;border-bottom:5px solid var(--gold);box-shadow:0 2px 10px rgb(27 56 102/.25)}
+.kf div,.okf div{border-top-color:rgb(255 255 255/.18)}.kf span,.okf span,.read .sample{color:#c3cfe3!important}.kf b,.okf b,.big{font-family:Inter,sans-serif;color:#fff}.big{font-weight:800;letter-spacing:-.03em}.kf b.r,.okf b.r{color:#ffb4ab}
+.badge{display:inline-block;background:#c47a0c;color:#fff;font:700 12px/1 Inter,sans-serif;padding:5px 8px;border-radius:5px;letter-spacing:.02em;white-space:nowrap}
+.tag{border-radius:6px}
+.face{background:#13233f}.ports{background:#0b1730}.pt{background:#1d3157;border-color:#36507c}.face .btns button{background:#1d3157;border-color:#36507c;color:#e6ecf6}.face .key .tag{border-color:#36507c}
+.md{border-radius:12px;border-top:5px solid var(--gold)}.md h3{color:var(--title);font-weight:700}
+#toast{background:var(--navy);border-left:5px solid var(--gold)}
+#lF h2{color:var(--title);font-weight:700}
+.count{margin-top:12px}
+.crumb{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap}.simb{background:light-dark(#fff4d6,#3a2c05);border:1px solid var(--gold);color:var(--ink);border-radius:8px;padding:6px 6px 6px 14px;font-size:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.simb button{min-height:36px;font-size:14px;background:var(--btn);color:#fff;border-color:var(--btn)}
+.thm{min-width:48px;padding:0 12px;font-size:18px;line-height:1}.thm::before{content:'☾'}:root.dk .thm::before{content:'☀'}:root.lt{color-scheme:light!important}:root.dk{color-scheme:dark!important}.thm2{background:var(--card);border-color:var(--line);color:var(--title)}
+@media(max-width:600px){.vh{padding:20px 18px}.brand small{letter-spacing:.2em}.logo{width:48px;height:48px}}
+</style>
+<script>
+{
+const KEY='gestion-ls-demo-v2';
+function setTh(t){const r=document.documentElement;r.classList.toggle('dk',t==='dark');r.classList.toggle('lt',t!=='dark')}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const isoD=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>isoD(new Date());
+const T=s=>{const[y,m,d]=s.split('-');return new Date(+y,m-1,+d).getTime()};
+const fr=s=>s?s.split('-').reverse().join('/'):'—';
+const nowStr=()=>{const d=new Date();return `${fr(today())} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const BR={Cisco:{mod:'Catalyst 2960X-48TS',ifc:n=>[`GigabitEthernet1/0/${n}`,`Gi1/0/${n}`],ver:'Cisco IOS Software, C2960X Software, Version 15.2(7)E8'},Huawei:{mod:'S5735-L48T4X',ifc:n=>[`GigabitEthernet0/0/${n}`,`GE0/0/${n}`],ver:'Huawei Versatile Routing Platform Software, VRP (R) Version 5.170'},Aruba:{mod:'2530-48G',ifc:n=>[`${n}`,`Port ${n}`],ver:'HP/Aruba 2530-48G, ROM YA.15.20, Software YA.16.11.0016'}};
+const mkPorts=sw=>{const a=[];for(let n=1;n<=48;n++){const[i,s]=BR[sw.marque].ifc(n);a.push({id:`${sw.id}-${n}`,sw:sw.id,n,iface:i,sh:s,admin:'up',oper:'down',client:null,desc:'LIBRE'})}return a};
+let S,me=null,cur='tableau',selSw=1,selPort=null,busy=false,page=1,sortK='id',sortD=-1,lastList=[],lastJ=[];
+
+function gen(){
+  let seed=20261213;const r=()=>(seed=seed*16807%2147483647)/2147483647;const pick=a=>a[Math.floor(r()*a.length)];
+  const A=['Société','Clinique','Pharmacie','Agence','Cabinet','Hôtel','École','Transports','Groupe','Atelier','Imprimerie','Laboratoire','Centre médical','Bureau d’études','Assurances'];
+  const B=['Atlas','Les Oliviers','Horizon','El Amel','Médina','Sahel','Nour','Les Pins','Azur','Étoile','Jasmin','Phénix','Oasis','Palmier','Cèdre','Baraka','Al Andalous','Mimosa','Ibn Sina','Les Orangers'];
+  const R=['rue des Jasmins','avenue de la République','boulevard de l’Indépendance','rue du Port','rue de Paris','rue des Orangers','rue Ibn Khaldoun','avenue des Martyrs','rue de la Liberté','avenue de la Gare'];
+  const onus=[{id:1,code:'CEN',nom:'ONU Centre',loc:'Centre-ville'},{id:2,code:'NOR',nom:'ONU Nord',loc:'Zone industrielle Nord'},{id:3,code:'SUD',nom:'ONU Sud',loc:'Quartier Sud'}];
+  const brands=['Cisco','Cisco','Cisco','Cisco','Huawei','Aruba'],sws=[];
+  onus.forEach(o=>[1,2].forEach(k=>{const id=sws.length+1,m=brands[id-1];sws.push({id,onu:o.id,nom:`SW-${o.code}-0${k}`,ip:`10.255.${o.id}.${10+k}`,marque:m,modele:BR[m].mod,ko:false})}));
+  const ports=[],clients=[],ipc={};let tmp=1;
+  const d0=new Date(2018,0,1).getTime(),d1=new Date(2026,10,30).getTime();
+  const mk=(o,a,b)=>{ipc[o]=ipc[o]||0;const n=ipc[o]++;const c={id:tmp++,nom:`${pick(A)} ${pick(B)}`,adresse:`${1+Math.floor(r()*180)} ${pick(R)}, ${onus[o-1].loc}`,ip:`10.${o}.${Math.floor(n/250)}.${n%250+2}`,type:r()<.42?'P/P':'Internet',inst:isoD(new Date(a+r()*(b-a))),res:null,port:null,rac:[]};clients.push(c);return c};
+  const resil=(c,lim)=>{c.res=isoD(new Date(T(c.inst)+r()*(lim-T(c.inst))))};
+  sws.forEach(sw=>{const f=sw.id===3?.9:.64;mkPorts(sw).forEach(p=>{const x=r();
+    if(x<f){const c=mk(sw.onu,d0,d1);c.port=p.id;c.rac=[{p:p.id,from:c.inst,to:null}];p.client=c.id;p.oper=r()<.025?'down':'up';p.desc=`CLIENT-C${c.id}`;
+      if(r()<.18){const o=mk(sw.onu,d0,T(c.inst));resil(o,T(c.inst));o.rac=[{p:p.id,from:o.inst,to:o.res}]}}
+    else if(x<f+.1){const c=mk(sw.onu,d0,d1);resil(c,d1);c.rac=[{p:p.id,from:c.inst,to:c.res}];p.admin='down';p.desc=`RESILIE-C${c.id}`}
+    ports.push(p)})});
+  clients.sort((a,b)=>a.inst<b.inst?-1:a.inst>b.inst?1:0);const m={};clients.forEach((c,i)=>{m[c.id]=1001+i;c.id=1001+i});
+  ports.forEach(p=>{if(p.client)p.client=m[p.client];p.desc=p.desc.replace(/C(\d+)/,(_,x)=>'C'+m[x])});
+  const journal=clients.filter(c=>c.res).sort((a,b)=>a.res<b.res?1:-1).slice(0,6).map((c,i)=>{const p=ports.find(x=>x.id===c.rac[c.rac.length-1].p),sw=sws.find(s=>s.id===p.sw);return{t:`${fr(c.res)} ${pad(9+i)}:${pad(10+i*7)}`,u:'admin',a:`Résiliation C${c.id} (${c.nom}) — port éteint`,eq:`${sw.nom} ${p.sh}`,ok:true}});
+  const poll=nowStr();journal.unshift({t:poll,u:'système',a:`Interrogation SNMP de ${sws.length} switchs`,eq:'Tous les switchs',ok:true});
+  const y=new Date();y.setDate(y.getDate()-1);const w=new Date();w.setDate(w.getDate()-8);
+  const backups=[];sws.forEach(s=>backups.push({sw:s.id,t:`${fr(isoD(y))} 02:00`,u:'système (automatique)'}));sws.forEach(s=>backups.push({sw:s.id,t:`${fr(isoD(w))} 02:00`,u:'système (automatique)'}));
+  return{v:2,onus,sws,ports,clients,journal,backups,poll,next:1001+clients.length,
+    users:[{login:'admin',nom:'Administrateur',role:'admin',pw:'admin',last:''},{login:'tech',nom:'Technicien réseau',role:'tech',pw:'tech',last:''}],
+    cfg:{user:'ls-admin',snmp:5,seuil:85,bk:true,down:0,dt:'ping'},queue:[]};
+}
+const fmtDur=ms=>{const m=Math.max(1,Math.round(ms/6e4));if(m<60)return `${m} min`;const hh=Math.floor(m/60),mm=m%60;if(hh<24)return `${hh} h${mm?' '+pad(mm):''}`;return `${Math.floor(hh/24)} j ${hh%24} h`};
+const fmtTs=ms=>{const d=new Date(ms);return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const fmtPct=x=>(x*100).toFixed(2).replace('.',',')+' %';
+function genOuts(){let seed=4242;const r=()=>(seed=seed*16807%2147483647)/2147483647,pick=a=>a[Math.floor(r()*a.length)],now=Date.now(),D=864e5,M=6e4,o=[];
+  const CS=['Coupure de courant dans l’ONU','Fibre d’uplink coupée (travaux)','Switch planté — redémarré sur place','Maintenance planifiée','Onduleur défaillant'];
+  const CP=['Équipement du client éteint','Câble client débranché','Port défectueux — client déplacé','Coupure électrique chez le client','Cause non identifiée'];
+  if(S.sws.length)for(let i=0;i<14;i++){const sw=pick(S.sws),t0=now-(1+r()*88)*D,du=(8+r()*r()*400)*M;o.push({kind:'sw',sw:sw.id,nm:sw.nom,start:t0,end:t0+du,n:S.ports.filter(p=>p.sw===sw.id&&p.client).length,cause:pick(CS)})}
+  const cp=S.ports.filter(p=>p.client);if(cp.length)for(let i=0;i<34;i++){const p=pick(cp),sw=SWo(p.sw),t0=now-(1+r()*88)*D,du=(5+r()*r()*r()*2800)*M;o.push({kind:'port',sw:sw.id,p:p.id,c:p.client,nm:`${sw.nom} ${p.sh}`,start:t0,end:Math.min(t0+du,now-M),n:1,cause:pick(CP)})}
+  S.ports.filter(p=>p.client&&p.admin==='up'&&p.oper==='down').forEach(p=>{const sw=SWo(p.sw);o.push({kind:'port',sw:sw.id,p:p.id,c:p.client,nm:`${sw.nom} ${p.sh}`,start:now-(.5+r()*20)*36e5,end:null,n:1,cause:'Lien client coupé (détecté par SNMP)'})});
+  S.sws.filter(s=>s.ko).forEach(sw=>o.push({kind:'sw',sw:sw.id,nm:sw.nom,start:now-36e5,end:null,n:S.ports.filter(p=>p.sw===sw.id&&p.client).length,cause:'Non déterminée — lancer un diagnostic'}));
+  o.sort((a,b)=>b.start-a.start);o.forEach((x,i)=>{x.id=o.length-i});return o}
+function migrate(){S.queue=S.queue||[];S.cfg.dt=S.cfg.dt||'ping';
+  S.clients.forEach(c=>{if(!c.debit){const k=c.id*7919%97;c.debit=c.type==='P/P'?['2M','4M','10M','20M'][k%4]:['10M','20M','50M','100M','100M','1G'][k%6]}});
+  if(!S.outs)S.outs=genOuts()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const j=localStorage.getItem(KEY);if(j){S=JSON.parse(j);if(S&&S.v===2){migrate();return}}}catch(e){}S=gen();migrate();save()}
+
+const ON=id=>S.onus.find(o=>o.id===id),SWo=id=>S.sws.find(s=>s.id===id),PT=id=>S.ports.find(p=>p.id===id),CL=id=>S.clients.find(c=>c.id===id);
+const st=p=>p.admin==='down'?'eteint':p.client?(p.oper==='up'?'actif':'panne'):'libre';
+const LBL={actif:'Actif',panne:'En panne',eteint:'Éteint',libre:'Libre'};
+const where=pid=>{const p=pid&&PT(pid);if(!p)return pid?'Port supprimé':'—';const s=SWo(p.sw),o=ON(s.onu);return `${esc(o?o.nom:'?')} › ${esc(s.nom)} › ${p.sh}`};
+const onuOfPort=pid=>{const p=pid&&PT(pid);return p?SWo(p.sw).onu:null};
+const tag=(c,t)=>`<span class="tag s-${c}"><span class="dot"></span>${t}</span>`;
+const log=(a,eq,ok,u)=>{S.journal.unshift({t:nowStr(),u:u||(me?me.login:'système'),a,eq,ok});if(S.journal.length>500)S.journal.length=500;save()};
+const isAd=()=>!!me&&me.role==='admin';
+const ipOk=s=>/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(s);
+const dt=()=>S.cfg.dt||'ping';
+const sshDown=sw=>S.cfg.down===sw.id&&dt()!=='snmp',snmpDown=sw=>S.cfg.down===sw.id&&dt()!=='ssh',pingDown=sw=>S.cfg.down===sw.id&&dt()==='ping';
+const isDown=sshDown;
+const swTag=sw=>sw.ko?tag('eteint','Injoignable'):(sw.fails||0)>0?tag('panne',`Sans réponse (${sw.fails}/2)`):tag('actif','Joignable');
+const pendOf=cid=>S.queue.find(q=>q.c===cid);
+const oid=()=>S.outs.reduce((m,o)=>Math.max(m,o.id),0)+1;
+const openOut=o=>{S.outs.unshift(Object.assign({id:oid(),end:null},o))};
+const curOut=(k,key)=>S.outs.find(o=>!o.end&&o.kind===k&&(k==='sw'?o.sw===key:o.p===key));
+const closeOut=(o,note)=>{if(!o)return 0;o.end=Date.now();if(note)o.cause=`${o.cause} · ${note}`;return o.end-o.start};
+const swAv=(sw,days)=>{const now=Date.now(),t0=now-days*864e5;let d=0;S.outs.forEach(o=>{if(o.kind==='sw'&&o.sw===sw.id){const a=Math.max(o.start,t0),b=Math.min(o.end||now,now);if(b>a)d+=b-a}});return{av:1-d/(days*864e5),down:d}};
+const netAv=days=>S.sws.length?S.sws.reduce((a,s)=>a+swAv(s,days).av,0)/S.sws.length:1;
+function swUp(sw){if(sw.ko){const d=closeOut(curOut('sw',sw.id));log(`Switch de nouveau joignable${d?` après ${fmtDur(d)}`:''}`,sw.nom,true,'système')}sw.ko=false;sw.fails=0}
+const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3200)};
+const portOpts=sel=>S.sws.map(sw=>{const ps=S.ports.filter(p=>p.sw===sw.id&&!p.client);return ps.length?`<optgroup label="${esc(ON(sw.onu).nom)} › ${esc(sw.nom)}">${ps.map(p=>`<option value="${p.id}"${p.id===sel?' selected':''}>${p.sh} — ${p.admin==='down'?'éteint':'libre'}</option>`).join('')}</optgroup>`:''}).join('');
+const sugIp=(onu,prefer,ex)=>{const act=new Set(S.clients.filter(c=>!c.res).map(c=>c.ip));if(prefer&&!act.has(prefer))return prefer;const all=new Set(S.clients.map(c=>c.ip));let a=0,ip;do{ip=`10.${onu}.${Math.floor(a/250)}.${a%250+2}`;a++}while(all.has(ip)||(ex&&ex.has(ip)));return ip};
+const parseD=s=>{s=(s||'').trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return s;m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${pad(m[2])}-${pad(m[1])}`:null};
+const csvCell=v=>{v=String(v??'');return /[;"\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
+
+/* ---------- commandes par marque ---------- */
+const DEBS=['2M','4M','10M','20M','50M','100M','1G'];
+const fmtDeb=d=>d?(d.endsWith('G')?`${d.slice(0,-1)} Gb/s`:`${d.slice(0,-1)} Mb/s`):'—';
+const mbOf=d=>parseInt(d)*(d.endsWith('G')?1000:1),kbOf=d=>parseInt(d)*(d.endsWith('G')?1048576:1024);
+const fmtTot=mb=>mb>=1000?`${(mb/1000).toFixed(1).replace('.',',')} Gb/s`:`${mb} Mb/s`;
+const debOpts=sel=>DEBS.map(d=>`<option value="${d}"${d===sel?' selected':''}>${fmtDeb(d)}</option>`).join('');
+function cmds(sw,p,down,desc,deb,rateOnly){const h=sw.nom,i=p.iface,kb=deb&&kbOf(deb);
+  if(sw.marque==='Huawei'){const c=`[${h}-${i}]`,L=[[`<${h}> system-view`,''],[`[${h}] interface ${i}`,'']];if(!rateOnly)L.push([`${c} description ${desc}`,''],[`${c} ${down?'shutdown':'undo shutdown'}`,'']);if(deb)L.push([`${c} qos lr inbound cir ${kb}`,''],[`${c} qos lr outbound cir ${kb}`,'']);
+    L.push([`${c} return`,''],[`<${h}> save`,''],['Are you sure to continue? [Y/N]: Y',''],['Save the configuration successfully.','w']);
+    if(rateOnly)L.push([`<${h}> display qos lr interface ${i}`,''],[`  Inbound CIR ${kb} kbps · Outbound CIR ${kb} kbps`,'']);else L.push([`<${h}> display interface brief | include ${p.sh}`,''],[`${p.sh.padEnd(12)}${down?'*down':'up   '}    ${down?'down':'up'}`,'']);return L}
+  if(sw.marque==='Aruba'){const c=`${h}(eth-${p.n})#`,L=[[`${h}# configure`,''],[`${h}(config)# interface ${p.n}`,'']];if(!rateOnly)L.push([`${c} name ${desc}`,''],[`${c} ${down?'disable':'enable'}`,'']);if(deb)L.push([`${c} rate-limit all in kbps ${kb}`,''],[`${c} rate-limit all out kbps ${kb}`,'']);
+    L.push([`${c} exit`,''],[`${h}(config)# write memory`,'w']);
+    if(rateOnly)L.push([`${h}# show rate-limit all`,''],[`  ${String(p.n).padEnd(6)}in ${kb} kbps · out ${kb} kbps`,'']);else L.push([`${h}# show interfaces brief ${p.n}`,''],[`  ${String(p.n).padEnd(6)}100/1000T | ${down?'No ':'Yes'}      ${down?'Down':'Up'}`,'']);return L}
+  const c=`${h}(config-if)#`,L=[[`${h}# configure terminal`,''],[`${h}(config)# interface ${i}`,'']];if(!rateOnly)L.push([`${c} description ${desc}`,''],[`${c} ${down?'shutdown':'no shutdown'}`,'']);if(deb)L.push([`${c} service-policy input LS-${deb}`,''],[`${c} service-policy output LS-${deb}`,'']);
+  L.push([`${c} end`,''],[`${h}# write memory`,''],['Building configuration… [OK]','w']);
+  if(rateOnly)L.push([`${h}# show policy-map interface ${p.sh} | include LS-`,''],[`  Service-policy input: LS-${deb} · output: LS-${deb}`,'']);else L.push([`${h}# show interfaces ${p.sh} status`,''],[`${p.sh.padEnd(11)}${desc.padEnd(16)}${down?'disabled':'connected'}  1  a-full  a-1000`,'']);return L}
+function sess(sw,body,fail,noBk){const L=[[`$ ssh ${S.cfg.user}@${sw.ip}    # ${sw.nom} (${sw.marque})`,''],[`Connexion à ${sw.nom}…`,'w']];
+  if(fail)return L.concat([[`ssh: connect to host ${sw.ip} port 22: Connection timed out`,'e']],S.cfg.down===sw.id?[['(Démo : panne simulée sur ce switch — voir le bandeau jaune ou Administration.)','w']]:[]);
+  L.push(['Authentification réussie (SSH-2.0)','']);if(S.cfg.bk&&!noBk)L.push(['Sauvegarde de la configuration avant modification… OK','w']);
+  return L.concat(body,[['Déconnexion.','w']])}
+const bk=(sw,u)=>S.backups.unshift({sw:sw.id,t:nowStr(),u:u||'automatique (avant modification)'});
+function genCfg(sw){const ps=S.ports.filter(p=>p.sw===sw.id);
+  if(sw.marque==='Huawei')return `#\nsysname ${sw.nom}\n#\ninterface Vlanif1\n ip address ${sw.ip} 255.255.0.0\n#\n`+ps.map(p=>`interface ${p.iface}\n description ${p.desc}\n${p.admin==='down'?' shutdown\n':''}#`).join('\n')+'\nreturn';
+  if(sw.marque==='Aruba')return `hostname "${sw.nom}"\nvlan 1\n   ip address ${sw.ip} 255.255.0.0\n   exit\n`+ps.map(p=>`interface ${p.n}\n   name "${p.desc}"\n${p.admin==='down'?'   disable\n':''}   exit`).join('\n');
+  return `hostname ${sw.nom}\n!\ninterface Vlan1\n ip address ${sw.ip} 255.255.0.0\n!\n`+ps.map(p=>`interface ${p.iface}\n description ${p.desc}\n${p.admin==='down'?' shutdown\n':''}${p.client&&CL(p.client)?` service-policy input LS-${CL(p.client).debit}\n service-policy output LS-${CL(p.client).debit}\n`:''}!`).join('\n')+'\nend'}
+
+/* ---------- navigation ---------- */
+const VIEWS=['tableau','clients','topologie','switchs','equipements','pannes','journal','admin'];
+function nav(v){if(location.hash==='#'+v)route();else location.hash=v}
+function route(){if(!me)return;const h=location.hash.slice(1);cur=VIEWS.includes(h)?h:'tableau';if(cur==='admin'&&!isAd())cur='tableau';
+  VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==cur});document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+cur));refresh()}
+function crumb(){const NM={tableau:'Tableau de bord',clients:'Clients',topologie:'Topologie',switchs:'Switchs',equipements:'Équipements',pannes:'Pannes',journal:'Journal',admin:'Administration'},sw=S.cfg.down&&SWo(S.cfg.down);
+  $('#crumb').innerHTML=`<span>Accueil › <b>${NM[cur]}</b></span>${sw?`<span class="simb">Démo : panne simulée sur <b>${esc(sw.nom)}</b> (${{ping:'coupure totale',ssh:'SSH bloqué',snmp:'SNMP seul'}[dt()]}) — les actions sur ce switch échouent volontairement.${isAd()?' <button data-a="stopsim">Arrêter la simulation</button>':''}</span>`:''}`}
+function refresh(){if(!me)return;crumb();({tableau:rDash,clients:rClients,topologie:rTopo,switchs:rSw,equipements:rEq,pannes:rPannes,journal:rJour,admin:rAdmin})[cur]()}
+
+/* ---------- tableau de bord ---------- */
+function rDash(){
+  const act=S.clients.filter(c=>!c.res),nRes=S.clients.length-act.length,tot=S.ports.length,used=S.ports.filter(p=>p.client).length;
+  const pan=S.ports.filter(p=>st(p)==='panne'&&!SWo(p.sw).ko),free=S.ports.filter(p=>st(p)==='libre').length,off=S.ports.filter(p=>st(p)==='eteint').length;
+  const full=S.sws.map(sw=>({sw,u:S.ports.filter(p=>p.sw===sw.id&&p.client).length})).filter(x=>x.u/48*100>=S.cfg.seuil),ko=S.sws.filter(s=>s.ko),sus=S.sws.filter(s=>!s.ko&&(s.fails||0)>0);
+  $('#dTitle').textContent=tot?`${Math.round(used/tot*100)} % des ports occupés sur ${S.onus.length} ONU`:'Aucun port configuré';
+  $('#dSub').textContent=`${pan.length} port(s) en panne · ${full.length} switch(s) au-dessus de ${S.cfg.seuil} % · ${ko.length} switch(s) injoignable(s) · disponibilité 30 j : ${fmtPct(netAv(30))}`;
+  $('#dBig').textContent=act.length;$('#dPoll').textContent=S.poll;
+  const k=[['P/P',act.filter(c=>c.type==='P/P').length],['Internet',act.filter(c=>c.type==='Internet').length],['Résiliés',nRes],['Ports libres',free],['Débit souscrit',fmtTot(act.reduce((a,c)=>a+mbOf(c.debit),0))],['Ports en panne',pan.length,pan.length>0]];
+  $('#dKf').innerHTML=k.map(([l,v,r])=>`<div><b${r?' class="r"':''}>${v}</b><span>${l}</span></div>`).join('');
+  $('#dAl').innerHTML=[...ko.map(s=>`<li><span>${tag('eteint','Injoignable')} ${esc(s.nom)} (${esc(s.ip)}) ne répond pas — ${S.ports.filter(p=>p.sw===s.id&&p.client).length} client(s) touché(s)</span><span><button data-a="diag" data-v="${s.id}">Diagnostiquer</button><button data-a="impact" data-v="${s.id}">Clients touchés</button></span></li>`),
+    ...sus.map(s=>`<li><span>${tag('panne','À confirmer')} ${esc(s.nom)} n’a pas répondu (${s.fails}/2) — confirmation à la prochaine interrogation</span><button data-a="diag" data-v="${s.id}">Diagnostiquer</button></li>`),
+    ...pan.map(p=>{const sw=SWo(p.sw),c=CL(p.client);return `<li><span>${tag('panne','Panne')} ${esc(sw.nom)} ${p.sh} — C${c.id} ${esc(c.nom)}</span><button data-a="go" data-v="${sw.id}:${p.id}">Voir le port</button></li>`}),
+    ...full.map(x=>`<li><span>${tag('eteint','Capacité')} ${esc(x.sw.nom)} occupé à ${Math.round(x.u/48*100)} % — prévoir un switch</span><button data-a="go" data-v="${x.sw.id}:">Voir</button></li>`)].join('')||'<li>Aucune alerte.</li>';
+  $('#dQ').innerHTML=S.queue.map(q=>{const c=CL(q.c),p=PT(q.p),sw=p&&SWo(p.sw);return `<li><span>${tag('panne','En attente')} Résiliation C${c.id} ${esc(c.nom)} — ${sw?`${esc(sw.nom)} ${p.sh}`:'?'} · demandée le ${esc(q.t)} par ${esc(q.u)}</span>${isAd()?`<button data-a="unq" data-v="${c.id}">Annuler</button>`:''}</li>`}).join('')||'<li>Aucune action en attente. Les résiliations demandées pendant une panne s’exécutent ici automatiquement au retour du switch.</li>';
+  $('#dSw').innerHTML=S.sws.map(sw=>{const u=S.ports.filter(p=>p.sw===sw.id&&p.client).length,pc=Math.round(u/48*100);return `<div class="bar"><span>${esc(sw.nom)}</span><span class="t"><i class="${pc>=S.cfg.seuil?'hot':''}" style="width:${pc}%"></i></span><em>${u}/48</em></div>`}).join('')||'<p class="mut m0">Aucun switch.</p>';
+  const dc=DEBS.map(d=>[d,act.filter(c=>c.debit===d).length]),dm=Math.max(1,...dc.map(x=>x[1]));
+  $('#dDeb').innerHTML=dc.map(([d,n])=>`<div class="bar"><span>${fmtDeb(d)}</span><span class="t"><i style="width:${n/dm*100}%"></i></span><em>${n}</em></div>`).join('');
+  const ys={};S.clients.forEach(c=>{const y=c.inst.slice(0,4);ys[y]=(ys[y]||0)+1});const mx=Math.max(1,...Object.values(ys));
+  $('#dYr').innerHTML=Object.keys(ys).sort().map(y=>`<div class="bar"><span>${y}</span><span class="t"><i style="width:${ys[y]/mx*100}%"></i></span><em>${ys[y]}</em></div>`).join('');
+  $('#dLast').innerHTML=S.journal.slice(0,5).map(j=>`<li><span>${j.ok?tag('actif','OK'):tag('eteint','Échec')} ${esc(j.a)}</span><span class="sub">${esc(j.t)} · ${esc(j.u)}</span></li>`).join('');
+}
+
+/* ---------- clients ---------- */
+function rClients(){
+  $('#cAdmin').innerHTML=isAd()?'<button data-a="imp">Importer CSV</button><button class="pri" data-a="add">+ Nouveau client</button>':'';
+  const fo=$('#fOnu'),fv=fo.value;fo.innerHTML='<option value="">Tous les ONU</option>'+S.onus.map(o=>`<option value="${o.id}">${esc(o.nom)}</option>`).join('');fo.value=fv;
+  const q=$('#q').value.trim().toLowerCase(),t=$('#fType').value,s=$('#fStat').value,o=+fo.value,db=$('#fDeb').value;
+  const L=S.clients.filter(c=>{if(t&&c.type!==t)return false;if(db&&c.debit!==db)return false;if(s==='a'&&c.res||s==='r'&&!c.res)return false;
+    if(o&&onuOfPort(c.port||(c.rac.length?c.rac[c.rac.length-1].p:null))!==o)return false;
+    return !q||`c${c.id} ${c.id} ${c.nom} ${c.ip} ${c.adresse}`.toLowerCase().includes(q)});
+  const key={id:c=>c.id,nom:c=>c.nom.toLowerCase(),inst:c=>c.inst,res:c=>c.res||''}[sortK];L.sort((a,b)=>{const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*sortD});
+  lastList=L;const pages=Math.max(1,Math.ceil(L.length/25));page=Math.max(1,Math.min(page,pages));const V=L.slice((page-1)*25,page*25);
+  const H=[['id','ID'],['nom','Client'],[0,'Adresse IP'],[0,'Type / débit'],['inst','Installation'],['res','Résiliation'],[0,'Raccordement'],[0,'Statut'],[0,'Actions']];
+  $('#cHead').innerHTML='<tr>'+H.map(([k,l])=>k?`<th><button data-a="sort" data-v="${k}">${l}${sortK===k?(sortD>0?' ↑':' ↓'):''}</button></th>`:`<th>${l}</th>`).join('')+'</tr>';
+  $('#cCount').textContent=`${L.length} client(s) sur ${S.clients.length} — données fictives de démonstration`;
+  $('#cBody').innerHTML=V.map(c=>{const p=c.port&&PT(c.port);const pd=pendOf(c.id),stt=c.res?tag('eteint','Résilié'):pd?tag('panne','Résiliation en attente'):st(p)==='panne'?tag('panne','Actif · port en panne'):tag('actif','Actif');
+    const ac=isAd()?(c.res?`<button data-a="react" data-v="${c.id}">Réactiver</button>`:pd?`<button data-a="unq" data-v="${c.id}">Annuler la demande</button>`:`<button data-a="edit" data-v="${c.id}">Modifier</button><button class="danger" data-a="res" data-v="${c.id}">Résilier</button>`):'';
+    return `<tr><td><span class="badge">C${c.id}</span></td><td><b>${esc(c.nom)}</b><div class="sub">${esc(c.adresse)}</div></td><td>${esc(c.ip)}</td><td>${c.type}<div class="sub">${fmtDeb(c.debit)}</div></td><td>${fr(c.inst)}</td><td>${fr(c.res)}</td><td>${c.port?where(c.port):'<span class="mut">Port libéré</span>'}</td><td>${stt}</td><td><div class="act"><button data-a="fiche" data-v="${c.id}">Fiche</button>${ac}</div></td></tr>`}).join('')||'<tr><td colspan="9" class="mut">Aucun client ne correspond.</td></tr>';
+  $('#pager').innerHTML=`<span>Page ${page} / ${pages}</span><button data-a="pg" data-v="-1"${page<=1?' disabled':''}>‹ Précédent</button><button data-a="pg" data-v="1"${page>=pages?' disabled':''}>Suivant ›</button>`;
+}
+
+/* ---------- topologie ---------- */
+function rTopo(){
+  const slots=[];S.onus.forEach(o=>{const ss=S.sws.filter(s=>s.onu===o.id);if(ss.length)ss.forEach(s=>slots.push({o,s}));else slots.push({o,s:null})});
+  const SL=200,W=Math.max(1000,slots.length*SL+40),H=440,x0=(W-slots.length*SL)/2,cx=W/2,sx={},oxs={},col={actif:'var(--ok)',panne:'var(--warn)',eteint:'var(--off)'};
+  slots.forEach((z,i)=>{const x=x0+i*SL+SL/2;if(z.s)sx[z.s.id]=x;(oxs[z.o.id]=oxs[z.o.id]||[]).push(x)});
+  const ox=id=>{const a=oxs[id];return(a[0]+a[a.length-1])/2};
+  const L=(x1,y1,x2,y2,c)=>`<path d="M${x1} ${y1}V${(y1+y2)/2}H${x2}V${y2}" fill="none" stroke="${c||'var(--mut)'}" stroke-width="1.5"${c?' stroke-dasharray="6 4"':''}/>`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(W*.72)}px" role="img" aria-label="Topologie du réseau LS">`;
+  S.onus.forEach(o=>{s+=L(cx,86,ox(o.id),150)});
+  S.sws.forEach(sw=>{s+=L(ox(sw.onu),222,sx[sw.id],290,sw.ko?'var(--red)':'')});
+  s+=`<rect x="${cx-130}" y="20" width="260" height="66" rx="10" fill="#1b3866" stroke="#f5b301" stroke-width="3"/><text x="${cx}" y="48" text-anchor="middle" fill="#fff" font-family="Inter Tight,sans-serif" font-weight="600" font-size="17">Serveur de gestion LS</text><text x="${cx}" y="70" text-anchor="middle" fill="#f5d77a" font-size="13">10.255.0.10 · SSH / SNMP</text>`;
+  S.onus.forEach(o=>{const ids=S.sws.filter(w=>w.onu===o.id).map(w=>w.id),ps=S.ports.filter(p=>ids.includes(p.sw)),a=ps.filter(p=>p.client).length,pn=ps.filter(p=>st(p)==='panne').length,x=ox(o.id),bw=Math.min(220,oxs[o.id].length*SL-20);
+    s+=`<g class="node" tabindex="0" role="button" data-a="onu" data-v="${o.id}" aria-label="${esc(o.nom)} : voir les clients"><rect class="b" x="${x-bw/2}" y="150" width="${bw}" height="72" rx="10"/><text x="${x}" y="177" text-anchor="middle" fill="var(--ink)" font-family="Inter Tight,sans-serif" font-weight="600" font-size="17">${esc(o.nom)}</text><text x="${x}" y="196" text-anchor="middle" fill="var(--mut)" font-size="13">${esc(o.loc)}</text><text x="${x}" y="213" text-anchor="middle" fill="${pn?'var(--warn)':'var(--mut)'}" font-size="13" font-weight="${pn?600:400}">${a} clients${pn?` · ${pn} en panne`:''}</text></g>`});
+  S.sws.forEach(sw=>{const x=sx[sw.id],ps=S.ports.filter(p=>p.sw===sw.id),c={actif:0,libre:0,eteint:0,panne:0};ps.forEach(p=>c[st(p)]++);
+    let g='';ps.forEach(p=>{const n=p.n-1,gx=x-83.5+Math.floor(n/2)*7,gy=346+(n%2)*8,k=st(p);g+=k==='libre'?`<rect x="${gx}" y="${gy}" width="6" height="6" fill="var(--bg)" stroke="var(--line)"/>`:`<rect x="${gx}" y="${gy}" width="6" height="6" fill="${col[k]}"/>`});
+    s+=`<g class="node" tabindex="0" role="button" data-a="sw" data-v="${sw.id}" aria-label="${esc(sw.nom)} : ouvrir la façade"><rect class="b${sw.ko?' ko':(sw.fails||0)>0?' sus':''}" x="${x-92}" y="290" width="184" height="132" rx="10"/><text x="${x}" y="315" text-anchor="middle" fill="var(--ink)" font-family="Inter Tight,sans-serif" font-weight="600" font-size="16">${esc(sw.nom)}</text><text x="${x}" y="334" text-anchor="middle" fill="${sw.ko?'var(--red)':(sw.fails||0)>0?'var(--warn)':'var(--mut)'}" font-size="12" font-weight="${sw.ko||sw.fails?600:400}">${sw.ko?'INJOIGNABLE':(sw.fails||0)>0?`SANS RÉPONSE (${sw.fails}/2)`:`${esc(sw.ip)} · ${sw.marque}`}</text>${g}<text x="${x}" y="386" text-anchor="middle" fill="var(--ink)" font-size="12">${c.actif+c.panne} occupés · ${c.libre} libres</text><text x="${x}" y="404" text-anchor="middle" fill="${c.panne?'var(--warn)':'var(--mut)'}" font-size="12" font-weight="${c.panne?600:400}">${c.eteint} éteints · ${c.panne} en panne</text></g>`});
+  $('#tSvg').innerHTML=s+'</svg>';
+}
+
+/* ---------- switchs ---------- */
+function rSw(){
+  if(!S.sws.length){$('#swSel').innerHTML='';$('#face').innerHTML='<p>Aucun switch. Ajoutez-en un dans Équipements.</p>';$('#pPanel').innerHTML='';return}
+  if(!SWo(selSw))selSw=S.sws[0].id;
+  $('#swSel').innerHTML=S.sws.map(sw=>`<option value="${sw.id}"${sw.id===selSw?' selected':''}>${esc(sw.nom)} — ${esc(ON(sw.onu).nom)}</option>`).join('');
+  const sw=SWo(selSw),order=[];for(let n=1;n<=47;n+=2)order.push(n);for(let n=2;n<=48;n+=2)order.push(n);
+  const c={actif:0,libre:0,eteint:0,panne:0};S.ports.filter(p=>p.sw===sw.id).forEach(p=>c[st(p)]++);
+  $('#face').innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3>${esc(sw.nom)}</h3><div style="font-size:13px;color:#9ba5ae">${sw.marque} ${esc(sw.modele)} · ${esc(ON(sw.onu).nom)} · IP de gestion ${esc(sw.ip)} · SNMP : ${esc(S.poll)}</div></div><div class="btns m0"><button data-a="diag" data-v="${sw.id}">Diagnostiquer</button><button data-a="test" data-v="${sw.id}">Tester la connexion</button><button data-a="bk" data-v="${sw.id}">Sauvegardes</button>${isAd()?`<button data-a="save" data-v="${sw.id}">Sauvegarder la config</button>`:''}</div></div>
+  ${sw.ko?`<div class="ko-b" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>Switch injoignable depuis ${esc(sw.since||S.poll)} : les états affichés sont les derniers connus. Les résiliations demandées sont mises en file d’attente.</span><button data-a="impact" data-v="${sw.id}" style="background:#5a1f1a;color:#fff;border-color:#8a2f28;min-height:40px">Clients touchés</button></div>`:''}
+  <div class="ports">${order.map(n=>{const p=PT(`${sw.id}-${n}`),k=st(p);return `<button class="pt s-${k}${p.id===selPort?' sel':''}" data-a="port" data-v="${p.id}" aria-label="Port ${n} : ${LBL[k]}"><i></i>${n}</button>`}).join('')}</div>
+  <div class="key">${tag('actif',`${c.actif} actifs`)}${tag('libre',`${c.libre} libres`)}${tag('eteint',`${c.eteint} éteints`)}${tag('panne',`${c.panne} en panne`)}</div>`;
+  const pp=$('#pPanel');
+  if(!selPort||!PT(selPort)||PT(selPort).sw!==sw.id){pp.innerHTML='<h2>Détail du port</h2><p class="mut">Cliquez sur un port de la façade pour voir son état, le client raccordé, l’historique et les actions possibles.</p>';return}
+  const p=PT(selPort),k=st(p),cl=p.client&&CL(p.client);
+  let b=cl?`<button data-a="fiche" data-v="${cl.id}">Fiche client</button>`:'';
+  const pd=cl&&pendOf(cl.id);if(isAd()){if(pd)b+=`<button data-a="unq" data-v="${cl.id}">Annuler la résiliation en attente</button>`;else if(cl)b+=`<button data-a="move" data-v="${cl.id}">Déplacer</button><button class="danger" data-a="res" data-v="${cl.id}">Résilier et éteindre</button>`;else if(k==='eteint')b+=`<button data-a="up" data-v="${p.id}">Rallumer le port</button><button class="pri" data-a="add" data-v="${p.id}">Raccorder un client</button>`;else b+=`<button class="pri" data-a="add" data-v="${p.id}">Raccorder un client</button><button data-a="down" data-v="${p.id}">Éteindre le port</button>`}
+  const hist=S.clients.filter(x=>x.rac.some(r=>r.p===p.id)).flatMap(x=>x.rac.filter(r=>r.p===p.id).map(r=>({x,r}))).sort((a,b)=>a.r.from<b.r.from?1:-1);
+  pp.innerHTML=`<h2>Port ${p.n} · ${p.sh}</h2><dl><dt>État</dt><dd>${tag(k,LBL[k])}</dd><dt>Admin</dt><dd>${p.admin==='up'?'Activé':'Désactivé (shutdown)'}</dd><dt>Lien</dt><dd>${p.oper==='up'?'Connecté':'Pas de lien'}</dd><dt>Description</dt><dd>${esc(p.desc)}</dd>${pd?`<dt>En attente</dt><dd>Résiliation au ${fr(pd.d)}, exécutée au retour du switch</dd>`:''}${cl?`<dt>Client</dt><dd>C${cl.id} — ${esc(cl.nom)}</dd><dt>Adresse IP</dt><dd>${esc(cl.ip)}</dd><dt>Type</dt><dd>${cl.type}</dd><dt>Débit</dt><dd>${fmtDeb(cl.debit)}</dd>`:''}</dl><div class="btns">${b}</div>
+  <h3 style="font-size:16px;margin-top:20px">Historique du port</h3>${hist.length?`<ul class="hist">${hist.map(({x,r})=>`<li><b>C${x.id}</b> ${esc(x.nom)}<div class="sub">${fr(r.from)} → ${r.to?fr(r.to):'aujourd’hui'}</div></li>`).join('')}</ul>`:'<p class="mut" style="font-size:14px">Aucun client n’a encore utilisé ce port.</p>'}`;
+}
+
+/* ---------- équipements ---------- */
+function rEq(){
+  $('#eqBtns').innerHTML=isAd()?'<button data-a="onuform">+ Ajouter un ONU</button><button class="pri" data-a="swform">+ Ajouter un switch</button>':'';
+  $('#onuCards').innerHTML=S.onus.map(o=>{const ss=S.sws.filter(s=>s.onu===o.id),ids=ss.map(s=>s.id),ps=S.ports.filter(p=>ids.includes(p.sw)),u=ps.filter(p=>p.client).length;
+    return `<div class="card"><h3>${esc(o.nom)}</h3><p class="mut m0">${esc(o.loc)}</p><div class="kv"><span><b>${ss.length}</b>switchs</span><span><b>${ps.length}</b>ports</span><span><b>${u}</b>clients</span></div><div class="btns"><button data-a="onu" data-v="${o.id}">Voir les clients</button>${isAd()?`<button data-a="onuform" data-v="${o.id}">Modifier</button><button data-a="onudel" data-v="${o.id}">Supprimer</button>`:''}</div></div>`}).join('')||'<p class="mut">Aucun ONU.</p>';
+  $('#swBody').innerHTML=S.sws.map(sw=>{const u=S.ports.filter(p=>p.sw===sw.id&&p.client).length,b=S.backups.find(x=>x.sw===sw.id);
+    return `<tr><td><b>${esc(sw.nom)}</b></td><td>${esc(ON(sw.onu).nom)}</td><td>${sw.marque} ${esc(sw.modele)}</td><td>${esc(sw.ip)}</td><td>${u}/48</td><td>${swTag(sw)}</td><td>${b?esc(b.t):'—'}</td><td><div class="act"><button data-a="sw" data-v="${sw.id}">Façade</button><button data-a="diag" data-v="${sw.id}">Diagnostiquer</button>${sw.ko?`<button data-a="impact" data-v="${sw.id}">Clients touchés</button>`:''}<button data-a="bk" data-v="${sw.id}">Sauvegardes</button>${isAd()?`<button data-a="swform" data-v="${sw.id}">Modifier</button><button data-a="swdel" data-v="${sw.id}">Supprimer</button>`:''}</div></td></tr>`}).join('')||'<tr><td colspan="8" class="mut">Aucun switch.</td></tr>';
+}
+
+/* ---------- pannes ---------- */
+let lastO=[];
+function rPannes(){const days=+$('#oWin').value,now=Date.now(),t0=now-days*864e5,W=S.outs.filter(o=>(o.end||now)>t0),cur=S.outs.filter(o=>!o.end);
+  const sws=W.filter(o=>o.kind==='sw'),pts=W.filter(o=>o.kind==='port'),cl=W.filter(o=>o.end),mttr=cl.length?cl.reduce((a,o)=>a+o.end-o.start,0)/cl.length:0;
+  const chh=Math.round(W.reduce((a,o)=>a+o.n*((o.end||now)-Math.max(o.start,t0)),0)/36e5),av=netAv(days);
+  $('#oTitle').textContent=`Disponibilité des switchs : ${fmtPct(av)} sur ${days} jours`;
+  $('#oSub').textContent=`${sws.length} panne(s) de switch, ${pts.length} coupure(s) de lien client, ${cur.length} en cours — historique fictif de démonstration`;
+  $('#oKf').innerHTML=[['Disponibilité des switchs',fmtPct(av)],['Pannes de switch',sws.length],['Coupures de lien client',pts.length],['Heures de service perdues (clients × heures)',chh],['Temps moyen de rétablissement',cl.length?fmtDur(mttr):'—'],['Pannes en cours',cur.length,cur.length>0]].map(([l,v,r])=>`<div><b${r?' class="r"':''}>${v}</b><span>${l}</span></div>`).join('');
+  const av2=S.sws.map(s=>({s,...swAv(s,days)})),mx=Math.max(1,...av2.map(x=>x.down));
+  $('#oAv').innerHTML=av2.map(({s,av,down})=>`<div class="bar w"><span>${esc(s.nom)}</span><span class="t"><i class="${down?'hot':''}" style="width:${down/mx*100}%"></i></span><em>${fmtPct(av)}${down?` · ${fmtDur(down)}`:''}</em></div>`).join('')||'<p class="mut m0">Aucun switch.</p>';
+  const cc={};W.forEach(o=>{const k=o.cause.split(' · ')[0];cc[k]=(cc[k]||0)+1});const ca=Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,7),cm=Math.max(1,...ca.map(x=>x[1]));
+  $('#oCa').innerHTML=ca.map(([k,n])=>`<div class="bar" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 2.5em"><span>${esc(k)}</span><span class="t"><i style="width:${n/cm*100}%"></i></span><em>${n}</em></div>`).join('')||'<p class="mut m0">Aucune panne sur la période.</p>';
+  const q=$('#oq').value.trim().toLowerCase(),ty=$('#ot').value,ss=$('#os').value;
+  lastO=W.filter(o=>(!ty||o.kind===ty)&&(!ss||(ss==='c')===!o.end)&&(!q||`${o.nm} ${o.cause} c${o.c||''} ${o.c&&CL(o.c)?CL(o.c).nom:''}`.toLowerCase().includes(q)));
+  $('#oCount').textContent=`${lastO.length} panne(s)`;
+  $('#oBody').innerHTML=lastO.slice(0,200).map(o=>{const c=o.c&&CL(o.c);return `<tr><td style="white-space:nowrap">${fmtTs(o.start)}</td><td style="white-space:nowrap">${o.end?fmtTs(o.end):'—'}</td><td>${fmtDur((o.end||now)-o.start)}</td><td><b>${esc(o.nm)}</b>${c?`<div class="sub">C${c.id} ${esc(c.nom)}</div>`:''}</td><td>${o.kind==='sw'?'Switch injoignable':'Lien client coupé'}</td><td>${o.n}</td><td>${esc(o.cause)}</td><td>${o.end?tag('actif','Résolue'):tag('eteint','En cours')}</td><td><div class="act"><button data-a="ogo" data-v="${o.id}">Voir</button>${isAd()?`<button data-a="outc" data-v="${o.id}">Cause</button>`:''}</div></td></tr>`}).join('')||'<tr><td colspan="9" class="mut">Aucune panne sur la période.</td></tr>';
+}
+function mOutc(id){const o=S.outs.find(x=>x.id===id);
+  openM(`<h3>Cause de la panne</h3><p class="mut m0">${esc(o.nm)} · ${fmtTs(o.start)} · ${fmtDur((o.end||Date.now())-o.start)}</p><form id="mForm" novalidate><label>Cause / commentaire<input id="oC" value="${esc(o.cause)}" autocomplete="off"></label></form><div class="err" id="mErr"></div><div class="btns"><button data-a="close">Annuler</button><button class="pri" id="mGo">Enregistrer</button></div>`);
+  const go=()=>{const v=$('#oC').value.trim();if(!v)return err('Indiquez une cause.');o.cause=v;log(`Cause de panne renseignée : ${v}`,o.nm,true);closeM();refresh();toast('Cause enregistrée.')};$('#mForm').onsubmit=e=>{e.preventDefault();go()};$('#mGo').onclick=go}
+function mOExp(){const rows=lastO.map(o=>[fmtTs(o.start),o.end?fmtTs(o.end):'',Math.round(((o.end||Date.now())-o.start)/6e4),o.nm,o.kind==='sw'?'Switch injoignable':'Lien client coupé',o.c?`C${o.c}`:'',o.n,o.cause,o.end?'Résolue':'En cours'].map(csvCell).join(';'));
+  showCsv('Exporter les pannes',['debut;fin;duree_min;equipement;type;client;clients_touches;cause;statut',...rows].join('\n'),rows.length)}
+
+/* ---------- recherche globale ---------- */
+let gi=-1;
+function gSearch(){const q=$('#gq').value.trim().toLowerCase(),R=$('#gr');gi=-1;if(q.length<2){R.hidden=true;$('#gq').setAttribute('aria-expanded','false');return}
+  const cl=S.clients.filter(c=>`c${c.id} ${c.id} ${c.nom} ${c.ip} ${c.adresse}`.toLowerCase().includes(q)).sort((a,b)=>(!!a.res)-(!!b.res)).slice(0,6);
+  const sw=S.sws.filter(s=>`${s.nom} ${s.ip} ${s.marque} ${s.modele}`.toLowerCase().includes(q)).slice(0,4);
+  const on=S.onus.filter(o=>`${o.nom} ${o.loc}`.toLowerCase().includes(q)).slice(0,3);
+  const pt=/\d/.test(q)?S.ports.filter(p=>{const s=SWo(p.sw);return `${s.nom} ${p.sh}`.toLowerCase().includes(q)||`${s.nom} port ${p.n}`.toLowerCase()===q}).slice(0,4):[];
+  const it=(v,a,b)=>`<button data-a="gsel" data-v="${v}" role="option">${a}<small>${b}</small></button>`,gp=(t,a)=>a.length?`<h4>${t}</h4>${a.join('')}`:'';
+  R.innerHTML=gp('Clients',cl.map(c=>it(`c:${c.id}`,`C${c.id} · ${esc(c.nom)}`,`${esc(c.ip)} · ${c.type} ${fmtDeb(c.debit)} · ${c.res?'résilié':where(c.port)}`)))
+    +gp('Switchs',sw.map(s=>it(`s:${s.id}`,esc(s.nom),`${esc(s.ip)} · ${s.marque} · ${esc(ON(s.onu).nom)}${s.ko?' · injoignable':''}`)))
+    +gp('ONU',on.map(o=>it(`o:${o.id}`,esc(o.nom),esc(o.loc))))
+    +gp('Ports',pt.map(p=>{const s=SWo(p.sw),c=p.client&&CL(p.client);return it(`p:${p.id}`,`${esc(s.nom)} ${p.sh}`,`${LBL[st(p)]}${c?` · C${c.id} ${esc(c.nom)}`:''}`)}))
+    ||'<p class="mut" style="padding:12px;margin:0">Aucun résultat.</p>';
+  R.hidden=false;$('#gq').setAttribute('aria-expanded','true')}
+function gMove(k){const b=[...$('#gr').querySelectorAll('button')];if(!b.length)return;gi=(gi+k+b.length)%b.length;b.forEach((x,i)=>x.classList.toggle('on',i===gi));b[gi].scrollIntoView?.({block:'nearest'})}
+
+/* ---------- journal ---------- */
+function rJour(){
+  const q=$('#jq').value.trim().toLowerCase(),r=$('#jr').value;
+  lastJ=S.journal.filter(j=>(r===''||String(+j.ok)===r)&&(!q||`${j.t} ${j.u} ${j.a} ${j.eq}`.toLowerCase().includes(q)));
+  $('#jCount').textContent=`${lastJ.length} entrée(s)`+(lastJ.length>200?' — 200 plus récentes affichées':'');
+  $('#jBody').innerHTML=lastJ.slice(0,200).map(j=>`<tr><td style="white-space:nowrap">${esc(j.t)}</td><td>${esc(j.u)}</td><td>${esc(j.a)}</td><td>${esc(j.eq)}</td><td>${j.ok?tag('actif','Réussi'):tag('eteint','Échec')}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">Aucune entrée.</td></tr>';
+}
+
+/* ---------- administration ---------- */
+function rAdmin(){
+  $('#uBody').innerHTML=S.users.map(u=>`<tr><td><b>${esc(u.login)}</b></td><td>${esc(u.nom)}</td><td>${u.role==='admin'?tag('eteint','Administrateur'):tag('libre','Technicien')}</td><td>${esc(u.last)||'—'}</td><td>${u.login===me.login?'<span class="sub">Vous</span>':`<button data-a="userdel" data-v="${esc(u.login)}">Supprimer</button>`}</td></tr>`).join('');
+  $('#cUser').value=S.cfg.user;$('#cSnmp').value=S.cfg.snmp;$('#cSeuil').value=S.cfg.seuil;$('#cBk').checked=S.cfg.bk;
+  $('#cDt').value=dt();$('#cDown').innerHTML='<option value="0">Aucun (tous joignables)</option>'+S.sws.map(s=>`<option value="${s.id}"${S.cfg.down===s.id?' selected':''}>${esc(s.nom)}</option>`).join('');
+}
+
+/* ---------- fenêtres ---------- */
+function openM(h){if(busy)return;$('#md').innerHTML=h;$('#ov').hidden=false;const f=$('#md').querySelector('input:not([type=checkbox]),select,textarea');(f||$('#md').querySelector('button'))?.focus()}
+function closeM(){if(busy)return;$('#ov').hidden=true}
+const err=m=>{$('#mErr').textContent=m};
+const TB=(label,cls,dis)=>`<pre class="term" id="term" hidden></pre><div class="err" id="mErr"></div><div class="btns" id="mBtns"><button data-a="close">Annuler</button><button class="${cls}" id="mGo"${dis?' disabled':''}>${label}</button></div>`;
+function term(el,lines,done){el.hidden=false;el.innerHTML='';busy=true;let i=0;const step=()=>{if(i>=lines.length){busy=false;done&&done();return}const[t,c]=lines[i++];const d=document.createElement('div');d.textContent=t;if(c)d.className=c;el.appendChild(d);el.scrollTop=el.scrollHeight;setTimeout(step,c==='w'?800:260)};step()}
+function runAction(lines,okMsg,ok,apply){const f=$('#mForm');if(f)f.hidden=true;$('#mBtns').hidden=true;err('');
+  term($('#term'),lines.concat([ok?[okMsg,'k']:['✖ Échec : aucune modification enregistrée dans la base.','e']]),()=>{apply(ok);$('#mBtns').hidden=false;$('#mBtns').innerHTML='<button class="pri" data-a="close">Fermer</button>';$('#mBtns button').focus();refresh()})}
+const dlC=c=>`<dl><dt>Adresse IP</dt><dd>${esc(c.ip)}</dd><dt>Type</dt><dd>${c.type} · ${fmtDeb(c.debit)}</dd><dt>Installé le</dt><dd>${fr(c.inst)}</dd><dt>Raccordement</dt><dd>${c.port?where(c.port):'Port libéré'}</dd></dl>`;
+
+function mFiche(id){
+  const c=CL(id),hist=S.journal.filter(j=>new RegExp(`C${c.id}\\b`).test(j.a));
+  const pd=pendOf(c.id),ac=isAd()?(c.res?`<button data-a="react" data-v="${c.id}">Réactiver</button>`:pd?`<button data-a="edit" data-v="${c.id}">Modifier</button><button data-a="unq" data-v="${c.id}">Annuler la demande de résiliation</button>`:`<button data-a="edit" data-v="${c.id}">Modifier</button><button data-a="move" data-v="${c.id}">Déplacer</button><button class="danger" data-a="res" data-v="${c.id}">Résilier</button>`):'';
+  openM(`<h3><span class="badge" style="vertical-align:middle;margin-right:10px">C${c.id}</span>${esc(c.nom)}</h3><p class="mut m0">${c.res?'Résilié':pd?`Résiliation en attente (au ${fr(pd.d)}, switch injoignable)`:'Actif'}</p>
+  <dl><dt>Adresse</dt><dd>${esc(c.adresse)||'—'}</dd><dt>Adresse IP</dt><dd>${esc(c.ip)}</dd><dt>Type de LS</dt><dd>${c.type}</dd><dt>Débit</dt><dd>${fmtDeb(c.debit)}</dd><dt>Installation</dt><dd>${fr(c.inst)}</dd><dt>Résiliation</dt><dd>${fr(c.res)}</dd><dt>Raccordement</dt><dd>${c.port?where(c.port):'Port libéré'}</dd>${c.port?`<dt>État du port</dt><dd>${tag(st(PT(c.port)),LBL[st(PT(c.port))])}</dd>`:''}</dl>
+  <h3 style="font-size:17px;margin-top:16px">Raccordements successifs</h3><ul class="hist">${c.rac.slice().reverse().map(r=>`<li>${where(r.p)}<div class="sub">${fr(r.from)} → ${r.to?fr(r.to):'aujourd’hui'}</div></li>`).join('')||'<li>—</li>'}</ul>
+  ${(()=>{const L=S.outs.filter(o=>(o.kind==='port'&&o.c===c.id)||(o.kind==='sw'&&c.rac.some(r=>{const p=PT(r.p);return p&&p.sw===o.sw&&o.start>=T(r.from)&&(!r.to||o.start<=T(r.to)+864e5)}))),tot=L.reduce((a,o)=>a+(o.end||Date.now())-o.start,0);
+    return `<h3 style="font-size:17px;margin-top:16px">Pannes subies</h3><p class="note m0">${L.length?`${L.length} panne(s) · ${fmtDur(tot)} d’interruption au total`:'Aucune panne enregistrée pour ce client.'}</p>${L.length?`<ul class="hist">${L.slice(0,5).map(o=>`<li>${o.kind==='sw'?'Switch injoignable':'Lien coupé'} — ${esc(o.nm)} · ${fmtDur((o.end||Date.now())-o.start)}${o.end?'':' · <b>en cours</b>'}<div class="sub">${fmtTs(o.start)} · ${esc(o.cause)}</div></li>`).join('')}</ul>`:''}`})()}
+  <h3 style="font-size:17px;margin-top:16px">Actions enregistrées</h3>${hist.length?`<ul class="hist">${hist.map(j=>`<li>${esc(j.a)}<div class="sub">${esc(j.t)} · ${esc(j.u)}</div></li>`).join('')}</ul>`:'<p class="mut" style="font-size:14px">Aucune action enregistrée.</p>'}
+  <div class="btns">${c.port?`<button data-a="go" data-v="${PT(c.port).sw}:${c.port}">Voir sur le switch</button>`:''}${ac}<button class="pri" data-a="close">Fermer</button></div>`);
+}
+
+function mRes(id){
+  const c=CL(id),p=PT(c.port),sw=SWo(p.sw);
+  openM(`<h3>Résilier le client C${c.id}</h3><p class="mut m0">${esc(c.nom)}</p>${dlC(c)}
+  <div id="mForm"><label>Date de résiliation<input type="date" id="rDate" value="${today()}" min="${c.inst}"></label>
+  <label>Pour confirmer, tapez l’ID du client : ${c.id}<input id="rConf" inputmode="numeric" autocomplete="off"></label>
+  <label class="chk"><input type="checkbox" id="rFail"${isDown(sw)?' checked':''}> Simuler une panne de connexion au switch</label>
+  <p class="note">Le serveur va se connecter en SSH à ${esc(sw.nom)} (${sw.marque}) et éteindre ${p.sh}. La base n’est mise à jour que si le switch confirme. S’il ne répond pas, vous pourrez mettre la demande en file d’attente.</p>${isDown(sw)?`<p class="simb" style="margin-top:12px">Démo : une panne est simulée sur ${esc(sw.nom)}, d’où la case cochée. Décochez-la pour voir une résiliation réussie.</p>`:''}${sw.ko?`<p class="err">${esc(sw.nom)} est actuellement injoignable : la demande partira sans doute en file d’attente.</p>`:''}</div>${TB('Résilier et éteindre le port','danger',true)}`);
+  $('#rConf').oninput=e=>{$('#mGo').disabled=e.target.value.trim()!==String(c.id)};
+  $('#mGo').onclick=()=>{const d=$('#rDate').value;if(!d||d<c.inst)return err('La date de résiliation doit être postérieure à la date d’installation.');const fail=$('#rFail').checked;
+    runAction(sess(sw,cmds(sw,p,true,`RESILIE-C${c.id}`),fail),'✔ Port éteint et vérifié. Client résilié dans la base.',!fail,ok=>{
+      if(!ok){log(`Échec résiliation C${c.id} — switch injoignable`,`${sw.nom} ${p.sh}`,false);
+        setTimeout(()=>{$('#mBtns').innerHTML=`<button data-a="close">Fermer sans rien faire</button><button class="pri" id="mQ">Mettre en file d’attente</button>`;$('#mQ').onclick=()=>{S.queue.push({c:c.id,p:p.id,d,u:me.login,t:nowStr()});log(`Résiliation C${c.id} (${c.nom}) mise en file d’attente`,`${sw.nom} ${p.sh}`,true);closeM();refresh();toast('Demande en file d’attente : elle s’exécutera au retour du switch.')};$('#mQ').focus()});return}
+      execRes(c,p,d,false)})};
+}
+
+function execRes(c,p,d,auto){const sw=SWo(p.sw);if(S.cfg.bk)bk(sw,auto?'automatique (file d’attente)':undefined);c.res=d;c.port=null;const r=c.rac[c.rac.length-1];if(r)r.to=d;closeOut(curOut('port',p.id),'fin : client résilié');p.client=null;p.admin='down';p.oper='down';p.desc=`RESILIE-C${c.id}`;
+  S.queue=S.queue.filter(q=>q.c!==c.id);log(`Résiliation C${c.id} (${c.nom}) — port éteint${auto?' (exécutée automatiquement depuis la file d’attente)':''}`,`${sw.nom} ${p.sh}`,true,auto?'système':undefined)}
+function runQueue(){let n=0;S.queue.slice().forEach(q=>{const c=CL(q.c),p=PT(q.p);if(!c||!p||c.res||c.port!==p.id){S.queue=S.queue.filter(x=>x!==q);return}const sw=SWo(p.sw);if(!sshDown(sw)&&!sw.ko){execRes(c,p,q.d,true);n++}});return n}
+function mUnq(id){const c=CL(id),q=pendOf(id);if(!q)return;
+  openM(`<h3>Annuler la résiliation en attente ?</h3><p>${esc(c.nom)} (C${c.id}) restera actif et son port ne sera pas éteint.</p><div class="btns"><button data-a="close">Garder la demande</button><button class="danger" id="mGo">Annuler la demande</button></div>`);
+  $('#mGo').onclick=()=>{S.queue=S.queue.filter(x=>x!==q);log(`Demande de résiliation C${c.id} annulée`,'File d’attente',true);closeM();refresh();toast('Demande annulée.')}}
+function mImpact(id){const sw=SWo(id),L=S.ports.filter(p=>p.sw===id&&p.client).map(p=>({p,c:CL(p.client)}));
+  const csv=['id;nom;adresse;ip;type;debit;port',...L.map(({p,c})=>[`C${c.id}`,c.nom,c.adresse,c.ip,c.type,c.debit,p.sh].map(csvCell).join(';'))].join('\n');
+  openM(`<h3>Clients touchés — ${esc(sw.nom)}</h3><p class="mut m0">${L.length} client(s) raccordé(s) · ${L.filter(x=>x.c.type==='P/P').length} P/P · ${L.filter(x=>x.c.type==='Internet').length} Internet</p>
+  <div class="tbl"><table><thead><tr><th>Port</th><th>Client</th><th>IP</th><th>Type</th><th>Débit</th></tr></thead><tbody>${L.map(({p,c})=>`<tr><td>${p.sh}</td><td><b>C${c.id}</b> ${esc(c.nom)}<div class="sub">${esc(c.adresse)}</div></td><td>${esc(c.ip)}</td><td>${c.type}</td><td>${fmtDeb(c.debit)}</td></tr>`).join('')||'<tr><td colspan="5">Aucun client.</td></tr>'}</tbody></table></div>
+  <p class="note">Utilisez cette liste pour prévenir les clients ou ouvrir des tickets. Dans la version finale, un email peut leur être envoyé depuis ici.</p><textarea id="impT" hidden>${esc(csv)}</textarea>
+  <div class="btns"><button class="pri" data-a="copy" data-v="impT">Copier la liste (CSV)</button><button data-a="close">Fermer</button></div>`)}
+function mDiag(id){const sw=SWo(id),pg=!pingDown(sw),ss=!sshDown(sw),sn=!snmpDown(sw),oth=S.sws.filter(s=>s.onu===sw.onu&&s!==sw),ip=sw.ip;
+  openM(`<h3>Diagnostic — ${esc(sw.nom)}</h3><p class="mut m0">${sw.marque} ${esc(sw.modele)} · ${esc(ip)} · ${esc(ON(sw.onu).nom)}</p><pre class="term" id="term" hidden></pre><div id="dV"></div><div class="err" id="mErr"></div><div class="btns" id="mBtns"></div>`);
+  const L=[[`$ ping -c 3 ${ip}`,''],['…','w'],pg?['3 packets transmitted, 3 received, 0% packet loss, rtt avg 4.1 ms','']:['3 packets transmitted, 0 received, 100% packet loss','e'],
+    [`$ nc -zv -w 5 ${ip} 22`,''],['…','w'],ss?[`Connection to ${ip} 22 port [tcp/ssh] succeeded!`,'']:[pg?`nc: connect to ${ip} port 22 (tcp) failed: Connection refused`:`nc: connect to ${ip} port 22 (tcp) timed out`,'e'],
+    [`$ snmpget -v2c -c ******** ${ip} sysUpTime.0`,''],['…','w'],sn?[`DISMAN-EVENT-MIB::sysUpTimeInstance = Timeticks: (${(30+sw.id*37)*8640000}) ${30+sw.id*37} days`,'']:[`Timeout: No Response from ${ip}.`,'e'],
+    ['$ vérification des autres switchs du même ONU','']].concat(oth.length?oth.map(s=>[`  ${s.nom} (${s.ip}) : ${snmpDown(s)?'ne répond pas':'répond'}`,'']):[['  aucun autre switch dans cet ONU','']]);
+  const scope=oth.length&&oth.every(s=>snmpDown(s))?`Tous les switchs de ${esc(ON(sw.onu).nom)} sont touchés : le problème vient probablement de l’ONU (courant, uplink, routeur en amont).`:`Les autres switchs de ${esc(ON(sw.onu).nom)} répondent : la panne est limitée à ce switch.`;
+  const V=pg&&ss&&sn?['actif','Tout répond',`${esc(sw.nom)} est joignable en ping, SSH et SNMP. Aucune action nécessaire.`,[]]
+    :!pg?['eteint','Le switch ne répond plus du tout','Cause probable : coupure de courant, câble ou fibre d’uplink débranché, ou switch planté.',['Vérifier l’alimentation et l’onduleur de l’ONU','Regarder les voyants du switch et le câble d’uplink','Sur place : se brancher sur le port console du switch','Prévenir les clients touchés']]
+    :!ss?['panne','Le switch est allumé mais refuse SSH','Cause probable : service SSH arrêté, règle d’accès (ACL) modifiée, ou compte '+esc(S.cfg.user)+' verrouillé. Les résiliations ne peuvent pas être exécutées.',['Se connecter par le port console ou un autre accès','Vérifier « ip ssh » et la liste d’accès VTY','Vérifier le compte '+esc(S.cfg.user)]]
+    :['panne','SSH fonctionne mais SNMP ne répond pas','Cause probable : communauté SNMP ou règle d’accès SNMP. Les résiliations fonctionnent, mais l’état des ports n’est plus mis à jour.',['Vérifier la communauté SNMP sur le switch','Vérifier que l’IP du serveur est autorisée en SNMP']];
+  $('#mBtns').hidden=true;
+  term($('#term'),L,()=>{$('#dV').innerHTML=`<div class="panel" style="margin-top:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${tag(V[0],V[0]==='actif'?'OK':'Diagnostic')}<b>${V[1]}</b></div><p style="margin:10px 0 0">${V[2]}</p>${V[0]==='actif'?'':`<p style="margin:8px 0 0">${scope}</p>`}${V[3].length?`<ol style="margin:10px 0 0;padding-left:20px">${V[3].map(x=>`<li>${x}</li>`).join('')}</ol>`:''}</div>`;
+    const oo=curOut('sw',sw.id);if(oo&&V[0]!=='actif')oo.cause=V[1];if(sn)swUp(sw);log(`Diagnostic : ${V[1]}`,sw.nom,V[0]==='actif');
+    $('#mBtns').hidden=false;$('#mBtns').innerHTML=`${sw.ko||V[0]!=='actif'?`<button data-a="impact" data-v="${sw.id}">Clients touchés</button>`:''}<button class="pri" data-a="close">Fermer</button>`;refresh()});
+}
+
+function mPort(act,pid){
+  const p=PT(pid),sw=SWo(p.sw),up=act==='up';
+  openM(`<h3>${up?'Rallumer':'Éteindre'} le port ${p.sh}</h3><p class="mut m0">${where(pid)}</p><p id="mForm" style="font-size:15px">${up?'Le port sera remis en service et marqué libre, prêt pour un nouveau client.':'Le port libre sera désactivé sur le switch.'}</p>${TB(up?'Rallumer le port':'Éteindre le port','pri')}`);
+  $('#mGo').onclick=()=>{const fail=isDown(sw);runAction(sess(sw,cmds(sw,p,!up,up?'LIBRE':'DESACTIVE'),fail),`✔ Port ${up?'rallumé':'éteint'}.`,!fail,ok=>{
+    if(!ok)return log(`Échec : port non ${up?'rallumé':'éteint'} — switch injoignable`,`${sw.nom} ${p.sh}`,false);
+    if(S.cfg.bk)bk(sw);p.admin=up?'up':'down';p.oper='down';p.desc=up?'LIBRE':'DESACTIVE';log(`Port ${up?'rallumé':'éteint'} manuellement`,`${sw.nom} ${p.sh}`,true)})};
+}
+
+function noFree(){openM('<h3>Aucun port disponible</h3><p>Tous les ports sont occupés. Ajoutez un switch dans Équipements.</p><div class="btns"><button class="pri" data-a="close">Fermer</button></div>')}
+
+function mAdd(pid){
+  if(!S.ports.some(p=>!p.client))return noFree();
+  openM(`<h3>Nouveau client LS</h3><form id="mForm" novalidate>
+  <label>Nom du client<input id="aN" autocomplete="off"></label><label>Adresse<input id="aA" autocomplete="off"></label>
+  <label>Type de LS<select id="aT"><option>Internet</option><option>P/P</option></select></label>
+  <label>Débit<select id="aB">${debOpts('10M')}</select></label>
+  <label>Date d’installation<input type="date" id="aD" value="${today()}"></label>
+  <label>Port de raccordement<select id="aP">${portOpts(pid)}</select></label>
+  <label>Adresse IP (proposée automatiquement)<input id="aI" inputmode="decimal" autocomplete="off"></label>
+  <p class="note">Le serveur configurera le port en SSH (description, limite de débit et activation) avant d’enregistrer le client.</p></form>${TB('Créer et activer le port','pri')}`);
+  const sug=()=>{$('#aI').value=sugIp(onuOfPort($('#aP').value))};sug();$('#aP').onchange=sug;
+  const go=()=>{const nom=$('#aN').value.trim(),ip=$('#aI').value.trim(),d=$('#aD').value,p=PT($('#aP').value),sw=SWo(p.sw),nid=S.next,adr=$('#aA').value.trim(),typ=$('#aT').value,deb=$('#aB').value;
+    if(!nom)return err('Le nom du client est obligatoire.');if(!ipOk(ip))return err('Adresse IP invalide (ex. 10.1.0.25).');
+    if(S.clients.some(c=>!c.res&&c.ip===ip))return err('Cette adresse IP est déjà utilisée par un client actif.');if(!d)return err('La date d’installation est obligatoire.');
+    const fail=isDown(sw);
+    runAction(sess(sw,cmds(sw,p,false,`CLIENT-C${nid}`,deb),fail),`✔ Port activé. Client C${nid} créé.`,!fail,ok=>{
+      if(!ok)return log(`Échec création client (${nom}) — switch injoignable`,`${sw.nom} ${p.sh}`,false);
+      S.next++;if(S.cfg.bk)bk(sw);const c={id:nid,nom,adresse:adr,ip,type:typ,debit:deb,inst:d,res:null,port:p.id,rac:[{p:p.id,from:d,to:null}]};
+      S.clients.push(c);p.client=c.id;p.admin='up';p.oper='up';p.desc=`CLIENT-C${c.id}`;log(`Nouveau client C${c.id} (${nom}) raccordé`,`${sw.nom} ${p.sh}`,true)})};
+  $('#mForm').onsubmit=e=>{e.preventDefault();go()};$('#mGo').onclick=go;
+}
+
+function mEdit(id){
+  const c=CL(id);
+  openM(`<h3>Modifier le client C${c.id}</h3><form id="mForm" novalidate>
+  <label>Nom du client<input id="eN" value="${esc(c.nom)}" autocomplete="off"></label><label>Adresse<input id="eA" value="${esc(c.adresse)}" autocomplete="off"></label>
+  <label>Type de LS<select id="eT"><option${c.type==='Internet'?' selected':''}>Internet</option><option${c.type==='P/P'?' selected':''}>P/P</option></select></label>
+  <label>Débit<select id="eB">${debOpts(c.debit)}</select></label>
+  <label>Adresse IP<input id="eI" value="${esc(c.ip)}" inputmode="decimal" autocomplete="off"></label>
+  <label>Date d’installation<input type="date" id="eD" value="${c.inst}"></label>
+  ${c.port?'<p class="note">Si le débit change, la nouvelle limite est appliquée sur le port du switch en SSH avant d’enregistrer.</p>':''}</form>${TB('Enregistrer','pri')}`);
+  const go=()=>{const nom=$('#eN').value.trim(),ip=$('#eI').value.trim(),d=$('#eD').value;
+    if(!nom)return err('Le nom du client est obligatoire.');if(!ipOk(ip))return err('Adresse IP invalide.');
+    if(!c.res&&S.clients.some(x=>x!==c&&!x.res&&x.ip===ip))return err('Cette adresse IP est déjà utilisée par un client actif.');if(!d)return err('La date d’installation est obligatoire.');
+    const adr=$('#eA').value.trim(),typ=$('#eT').value,deb=$('#eB').value,old=c.debit,ch=[];if(nom!==c.nom)ch.push('nom');if(adr!==c.adresse)ch.push('adresse');if(typ!==c.type)ch.push('type');if(deb!==old)ch.push(`débit ${fmtDeb(old)} → ${fmtDeb(deb)}`);if(ip!==c.ip)ch.push('IP');if(d!==c.inst)ch.push('date');
+    const apply=()=>{Object.assign(c,{nom,adresse:adr,type:typ,debit:deb,ip,inst:d});if(c.rac[0]&&d<c.rac[0].from)c.rac[0].from=d;if(ch.length)log(`Modification fiche C${c.id} : ${ch.join(', ')}`,deb!==old&&c.port?where(c.port).replace(/<[^>]+>/g,''):'Base de données',true)};
+    if(deb!==old&&c.port&&!c.res){const p=PT(c.port),sw=SWo(p.sw),fail=isDown(sw);
+      return runAction(sess(sw,cmds(sw,p,false,'',deb,true),fail),`✔ Débit ${fmtDeb(deb)} appliqué sur ${p.sh}. Fiche enregistrée.`,!fail,ok=>{if(!ok)return log(`Échec changement de débit C${c.id} — switch injoignable`,`${sw.nom} ${p.sh}`,false);if(S.cfg.bk)bk(sw);apply()})}
+    apply();closeM();refresh();toast(ch.length?'Fiche client enregistrée.':'Aucune modification.')};
+  $('#mForm').onsubmit=e=>{e.preventDefault();go()};$('#mGo').onclick=go;
+}
+
+function mMove(id){
+  const c=CL(id),p0=PT(c.port),sw0=SWo(p0.sw);
+  if(!S.ports.some(p=>!p.client))return noFree();
+  openM(`<h3>Déplacer le client C${c.id}</h3><p class="mut m0">${esc(c.nom)} · actuellement sur ${where(c.port)}</p><div id="mForm">
+  <label>Nouveau port<select id="mP">${portOpts()}</select></label><label>Adresse IP<input id="mI" inputmode="decimal" autocomplete="off"></label>
+  <p class="note">L’ancien port sera éteint, puis le nouveau port configuré et activé. Si un des deux switchs ne répond pas, rien n’est modifié.</p></div>${TB('Déplacer le client','pri')}`);
+  const sug=()=>{const o=onuOfPort($('#mP').value);$('#mI').value=o===sw0.onu?c.ip:sugIp(o)};sug();$('#mP').onchange=sug;
+  $('#mGo').onclick=()=>{const p1=PT($('#mP').value),sw1=SWo(p1.sw),ip=$('#mI').value.trim();
+    if(!ipOk(ip))return err('Adresse IP invalide.');if(S.clients.some(x=>x!==c&&!x.res&&x.ip===ip))return err('Cette adresse IP est déjà utilisée.');
+    const fail=isDown(sw0)||isDown(sw1),L=[['Vérification de la joignabilité des switchs…','w']];
+    if(fail)L.push([`✖ ${isDown(sw0)?sw0.nom:sw1.nom} ne répond pas (timeout).`,'e']);else{L.push(...sess(sw0,cmds(sw0,p0,true,'LIBRE'),false));L.push(...sess(sw1,cmds(sw1,p1,false,`CLIENT-C${c.id}`,c.debit),false,sw1===sw0))}
+    runAction(L,`✔ Client déplacé vers ${sw1.nom} ${p1.sh}.`,!fail,ok=>{
+      if(!ok)return log(`Échec déplacement C${c.id} — switch injoignable`,`${sw0.nom} → ${sw1.nom}`,false);
+      if(S.cfg.bk){bk(sw0);if(sw1!==sw0)bk(sw1)}const d=today(),r=c.rac[c.rac.length-1];if(r)r.to=d;c.rac.push({p:p1.id,from:d,to:null});
+      closeOut(curOut('port',p0.id),'fin : client déplacé');p0.client=null;p0.admin='down';p0.oper='down';p0.desc='LIBRE';p1.client=c.id;p1.admin='up';p1.oper='up';p1.desc=`CLIENT-C${c.id}`;c.port=p1.id;c.ip=ip;if(selPort===p0.id)selPort=p1.id;
+      log(`Déplacement C${c.id} (${c.nom}) : ${sw0.nom} ${p0.sh} → ${sw1.nom} ${p1.sh}`,`${sw0.nom} / ${sw1.nom}`,true)})};
+}
+
+function mReact(id){
+  const c=CL(id);if(!S.ports.some(p=>!p.client))return noFree();
+  openM(`<h3>Réactiver le client C${c.id}</h3><p class="mut m0">${esc(c.nom)} · résilié le ${fr(c.res)}</p><div id="mForm">
+  <label>Port de raccordement<select id="rP">${portOpts(c.rac.length&&PT(c.rac[c.rac.length-1].p)&&!PT(c.rac[c.rac.length-1].p).client?c.rac[c.rac.length-1].p:null)}</select></label>
+  <label>Adresse IP<input id="rI" inputmode="decimal" autocomplete="off"></label><label>Date de réactivation<input type="date" id="rD" value="${today()}" min="${c.res}"></label></div>${TB('Réactiver et activer le port','pri')}`);
+  const sug=()=>{$('#rI').value=sugIp(onuOfPort($('#rP').value),c.ip)};sug();$('#rP').onchange=sug;
+  $('#mGo').onclick=()=>{const p=PT($('#rP').value),sw=SWo(p.sw),ip=$('#rI').value.trim(),d=$('#rD').value;
+    if(!ipOk(ip))return err('Adresse IP invalide.');if(S.clients.some(x=>x!==c&&!x.res&&x.ip===ip))return err('Cette adresse IP est déjà utilisée.');if(!d||d<c.res)return err('La date doit être postérieure à la résiliation.');
+    const fail=isDown(sw);runAction(sess(sw,cmds(sw,p,false,`CLIENT-C${c.id}`,c.debit),fail),'✔ Port activé. Client réactivé.',!fail,ok=>{
+      if(!ok)return log(`Échec réactivation C${c.id} — switch injoignable`,`${sw.nom} ${p.sh}`,false);
+      if(S.cfg.bk)bk(sw);c.res=null;c.port=p.id;c.ip=ip;c.rac.push({p:p.id,from:d,to:null});p.client=c.id;p.admin='up';p.oper='up';p.desc=`CLIENT-C${c.id}`;
+      log(`Réactivation C${c.id} (${c.nom})`,`${sw.nom} ${p.sh}`,true)})};
+}
+
+/* ---------- import / export ---------- */
+function showCsv(title,txt,n){openM(`<h3>${title}</h3><p class="note m0">${n} ligne(s), séparateur « ; », lisible directement par Excel. Dans la version finale, le fichier .csv se télécharge en un clic ; ici, copiez le contenu.</p><label>Contenu CSV<textarea id="csvT" rows="12" readonly>${esc(txt)}</textarea></label><div class="btns"><button class="pri" data-a="copy" data-v="csvT">Copier</button><button data-a="close">Fermer</button></div>`)}
+function mExp(){const h='id;nom;adresse;ip;type;debit;date_installation;date_resiliation;onu;switch;port;statut';
+  const rows=lastList.map(c=>{const p=c.port&&PT(c.port),sw=p&&SWo(p.sw);return[`C${c.id}`,c.nom,c.adresse,c.ip,c.type,c.debit,c.inst,c.res||'',sw?ON(sw.onu).nom:'',sw?sw.nom:'',p?p.n:'',c.res?'Résilié':'Actif'].map(csvCell).join(';')});
+  showCsv('Exporter les clients',[h,...rows].join('\n'),rows.length)}
+function mJExp(){const rows=lastJ.map(j=>[j.t,j.u,j.a,j.eq,j.ok?'Réussi':'Échec'].map(csvCell).join(';'));showCsv('Exporter le journal',['date;utilisateur;action;equipement;resultat',...rows].join('\n'),rows.length)}
+function mImp(){
+  const fp=S.ports.filter(p=>st(p)==='libre').slice(0,2),xs=new Set(),ex=fp.map((p,i)=>{const ip=sugIp(SWo(p.sw).onu,null,xs);xs.add(ip);return `${i?'Cabinet Exemple':'Société Exemple'};${10+i} rue de l’Exemple;${ip};${i?'P/P':'Internet'};${fr(today())};${SWo(p.sw).nom};${p.n};${i?'4M':'20M'}`});
+  openM(`<h3>Importer des clients (CSV)</h3><p class="note m0">Une ligne par client, séparateur « ; ». Colonnes : nom;adresse;ip;type;date_installation;switch;port (+ debit facultatif, ex. 10M, 1G). Les clients importés sont considérés comme déjà raccordés.</p>
+  <label>Fichier CSV<input type="file" id="iFile" accept=".csv,text/csv,text/plain"></label>
+  <label>…ou collez le contenu<textarea id="iTxt" rows="6">nom;adresse;ip;type;date_installation;switch;port;debit\n${esc(ex.join('\n'))}</textarea></label>
+  <div class="btns"><button id="iChk">Vérifier le fichier</button></div><div id="iPrev"></div>
+  <div class="err" id="mErr"></div><div class="btns"><button data-a="close">Annuler</button><button class="pri" id="mGo" disabled>Importer</button></div>`);
+  let ok=[];
+  $('#iFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#iTxt').value=String(r.result);chk()};r.readAsText(f)};
+  const chk=()=>{const lines=$('#iTxt').value.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return err('Le contenu est vide.');err('');
+    const sep=lines[0].includes(';')?';':',',hd=lines[0].toLowerCase().split(sep).map(s=>s.trim()),need=['nom','adresse','ip','type','date_installation','switch','port'];
+    const miss=need.filter(n=>!hd.includes(n));if(miss.length)return err(`Colonnes manquantes : ${miss.join(', ')}`);
+    const ips=new Set(S.clients.filter(c=>!c.res).map(c=>c.ip)),used=new Set();ok=[];
+    const res=lines.slice(1).map((l,i)=>{const v=l.split(sep).map(s=>s.trim().replace(/^"|"$/g,'')),g=n=>v[hd.indexOf(n)]||'';const sw=S.sws.find(s=>s.nom.toLowerCase()===g('switch').toLowerCase()),n=+g('port'),p=sw&&PT(`${sw.id}-${n}`),d=parseD(g('date_installation')),t=/^p\/?p$/i.test(g('type'))?'P/P':/^internet$/i.test(g('type'))?'Internet':null,dm=g('debit').match(/^(\d+)\s*([mg])/i),deb=g('debit')?(dm?dm[1]+dm[2].toUpperCase():'?'):'10M';
+      let e='';if(!g('nom'))e='nom manquant';else if(!ipOk(g('ip')))e='IP invalide';else if(ips.has(g('ip')))e='IP déjà utilisée';else if(!t)e='type inconnu (P/P ou Internet)';else if(!d)e='date invalide';else if(!DEBS.includes(deb))e='débit inconnu (2M à 1G)';else if(!sw)e='switch inconnu';else if(!p)e='port invalide (1 à 48)';else if(p.client||used.has(p.id))e='port déjà occupé';
+      if(!e){ips.add(g('ip'));used.add(p.id);ok.push({nom:g('nom'),adresse:g('adresse'),ip:g('ip'),type:t,debit:deb,inst:d,p})}
+      return `<tr><td>${i+2}</td><td>${esc(g('nom'))}</td><td>${esc(g('ip'))}</td><td>${esc(g('switch'))} ${esc(g('port'))}</td><td>${e?tag('eteint',esc(e)):tag('actif','OK')}</td></tr>`});
+    $('#iPrev').innerHTML=`<div class="tbl"><table><thead><tr><th>Ligne</th><th>Nom</th><th>IP</th><th>Switch / port</th><th>Contrôle</th></tr></thead><tbody>${res.join('')}</tbody></table></div><p class="note">${ok.length} ligne(s) valide(s) sur ${res.length}. Seules les lignes valides seront importées.</p>`;
+    $('#mGo').disabled=!ok.length;$('#mGo').textContent=`Importer ${ok.length} client(s)`};
+  $('#iChk').onclick=chk;
+  $('#mGo').onclick=()=>{ok.forEach(o=>{const c={id:S.next++,nom:o.nom,adresse:o.adresse,ip:o.ip,type:o.type,debit:o.debit,inst:o.inst,res:null,port:o.p.id,rac:[{p:o.p.id,from:o.inst,to:null}]};S.clients.push(c);o.p.client=c.id;o.p.admin='up';o.p.oper='up';o.p.desc=`CLIENT-C${c.id}`});
+    log(`Import CSV : ${ok.length} client(s) ajouté(s)`,'Base de données',true);closeM();refresh();toast(`${ok.length} client(s) importé(s).`)};
+}
+
+/* ---------- équipements : fenêtres ---------- */
+function mOnu(id){const o=id?ON(id):null;
+  openM(`<h3>${o?'Modifier':'Ajouter'} un ONU</h3><form id="mForm" novalidate><label>Nom<input id="oN" value="${o?esc(o.nom):'ONU '}" autocomplete="off"></label><label>Localisation<input id="oL" value="${o?esc(o.loc):''}" autocomplete="off"></label></form><div class="err" id="mErr"></div><div class="btns"><button data-a="close">Annuler</button><button class="pri" id="mGo">Enregistrer</button></div>`);
+  const go=()=>{const nom=$('#oN').value.trim(),loc=$('#oL').value.trim();if(!nom||nom==='ONU')return err('Le nom est obligatoire.');if(S.onus.some(x=>x!==o&&x.nom.toLowerCase()===nom.toLowerCase()))return err('Un ONU porte déjà ce nom.');
+    const code=(nom.replace(/^ONU\s*/i,'').normalize('NFD').replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase()||'ONU');
+    if(o){Object.assign(o,{nom,loc});log(`Modification de l’ONU ${nom}`,nom,true)}else{const nid=Math.max(0,...S.onus.map(x=>x.id))+1;S.onus.push({id:nid,code,nom,loc});log(`Ajout de l’ONU ${nom}`,nom,true)}
+    closeM();refresh();toast('ONU enregistré.')};$('#mForm').onsubmit=e=>{e.preventDefault();go()};$('#mGo').onclick=go}
+function mDelOnu(id){const o=ON(id),n=S.sws.filter(s=>s.onu===id).length;
+  if(n)return openM(`<h3>Suppression impossible</h3><p>${esc(o.nom)} contient encore ${n} switch(s). Déplacez-les ou supprimez-les d’abord.</p><div class="btns"><button class="pri" data-a="close">Fermer</button></div>`);
+  openM(`<h3>Supprimer ${esc(o.nom)} ?</h3><p>Cet ONU ne contient aucun switch. Cette suppression est définitive.</p><div class="btns"><button data-a="close">Annuler</button><button class="danger" id="mGo">Supprimer</button></div>`);
+  $('#mGo').onclick=()=>{S.onus=S.onus.filter(x=>x!==o);log(`Suppression de l’ONU ${o.nom}`,o.nom,true);closeM();refresh();toast('ONU supprimé.')}}
+function mSwF(id){const sw=id?SWo(id):null;if(!S.onus.length)return openM('<h3>Aucun ONU</h3><p>Ajoutez d’abord un ONU.</p><div class="btns"><button class="pri" data-a="close">Fermer</button></div>');
+  const o0=sw?sw.onu:S.onus[0].id;
+  openM(`<h3>${sw?'Modifier':'Ajouter'} un switch</h3><form id="mForm" novalidate>
+  <label>ONU<select id="sO">${S.onus.map(o=>`<option value="${o.id}"${o.id===o0?' selected':''}>${esc(o.nom)}</option>`).join('')}</select></label>
+  <label>Nom<input id="sN" value="${sw?esc(sw.nom):''}" autocomplete="off"></label>
+  <label>Marque<select id="sB"${sw?' disabled':''}>${Object.keys(BR).map(b=>`<option${sw&&sw.marque===b?' selected':''}>${b}</option>`).join('')}</select></label>
+  <label>Modèle<input id="sM" value="${sw?esc(sw.modele):BR.Cisco.mod}" autocomplete="off"></label>
+  <label>IP de gestion<input id="sI" value="${sw?esc(sw.ip):''}" inputmode="decimal" autocomplete="off"></label>
+  <p class="note">${sw?'La marque ne peut pas changer : elle détermine le nom des ports et les commandes envoyées.':'Les 48 ports seront créés automatiquement, avec les noms d’interface de la marque choisie.'}</p></form>
+  <div class="err" id="mErr"></div><div class="btns"><button data-a="close">Annuler</button><button class="pri" id="mGo">Enregistrer</button></div>`);
+  const sug=()=>{if(sw)return;const o=ON(+$('#sO').value),k=S.sws.filter(s=>s.onu===o.id).length+1;$('#sN').value=`SW-${o.code}-${pad(k)}`;let ip,a=10+k;do{ip=`10.255.${o.id}.${a++}`}while(S.sws.some(s=>s.ip===ip));$('#sI').value=ip};
+  sug();$('#sO').onchange=sug;$('#sB').onchange=()=>{$('#sM').value=BR[$('#sB').value].mod};
+  const go=()=>{const nom=$('#sN').value.trim(),ip=$('#sI').value.trim(),onu=+$('#sO').value;
+    if(!nom)return err('Le nom est obligatoire.');if(S.sws.some(s=>s!==sw&&s.nom.toLowerCase()===nom.toLowerCase()))return err('Un switch porte déjà ce nom.');
+    if(!ipOk(ip))return err('Adresse IP invalide.');if(S.sws.some(s=>s!==sw&&s.ip===ip))return err('Cette IP de gestion est déjà utilisée.');
+    if(sw){Object.assign(sw,{nom,ip,onu,modele:$('#sM').value.trim()});log(`Modification du switch ${nom}`,nom,true)}
+    else{const nid=Math.max(0,...S.sws.map(s=>s.id))+1,n={id:nid,onu,nom,ip,marque:$('#sB').value,modele:$('#sM').value.trim(),ko:false};S.sws.push(n);S.ports.push(...mkPorts(n));log(`Ajout du switch ${nom} (${n.marque}, 48 ports)`,nom,true)}
+    closeM();refresh();toast(sw?'Switch enregistré.':'Switch ajouté avec ses 48 ports.')};
+  $('#mForm').onsubmit=e=>{e.preventDefault();go()};$('#mGo').onclick=go}
+function mDelSw(id){const sw=SWo(id),n=S.ports.filter(p=>p.sw===id&&p.client).length;
+  if(n)return openM(`<h3>Suppression impossible</h3><p>${esc(sw.nom)} a encore ${n} client(s) raccordé(s). Déplacez-les ou résiliez-les d’abord.</p><div class="btns"><button class="pri" data-a="close">Fermer</button></div>`);
+  openM(`<h3>Supprimer ${esc(sw.nom)} ?</h3><p>Aucun client n’est raccordé. Le switch, ses 48 ports et ses sauvegardes seront supprimés de la base. Cette suppression est définitive.</p><div class="btns"><button data-a="close">Annuler</button><button class="danger" id="mGo">Supprimer</button></div>`);
+  $('#mGo').onclick=()=>{S.sws=S.sws.filter(s=>s!==sw);S.ports=S.ports.filter(p=>p.sw!==id);S.backups=S.backups.filter(b=>b.sw!==id);S.queue=S.queue.filter(q=>PT(q.p));if(S.cfg.down===id)S.cfg.down=0;log(`Suppression du switch ${sw.nom}`,sw.nom,true);closeM();refresh();toast('Switch supprimé.')}}
+function mTest(id){const sw=SWo(id),fail=isDown(sw);
+  openM(`<h3>Test de connexion — ${esc(sw.nom)}</h3><p class="mut m0">${sw.marque} ${esc(sw.modele)} · ${esc(sw.ip)}</p><pre class="term" id="term" hidden></pre><div class="err" id="mErr"></div><div class="btns" id="mBtns"></div>`);
+  runAction(sess(sw,[[sw.marque==='Huawei'?`<${sw.nom}> display version`:`${sw.nom}# show version`,''],[BR[sw.marque].ver,''],[`Uptime : ${30+sw.id*37} jours`,'']],fail,true),`✔ ${sw.nom} joignable (latence ${3+sw.id} ms).`,!fail,ok=>{if(ok&&!snmpDown(sw))swUp(sw);log(ok?'Test de connexion réussi':'Test de connexion : switch injoignable',sw.nom,ok)})}
+function mSave(id){const sw=SWo(id),fail=isDown(sw);
+  openM(`<h3>Sauvegarde de la configuration — ${esc(sw.nom)}</h3><pre class="term" id="term" hidden></pre><div class="err" id="mErr"></div><div class="btns" id="mBtns"></div>`);
+  const body=sw.marque==='Huawei'?[[`<${sw.nom}> save`,''],['Save the configuration successfully.','w'],[`<${sw.nom}> tftp 10.255.0.10 put vrpcfg.zip ${sw.nom}.zip`,''],['TFTP: Uploading the file successfully.','w']]:[[`${sw.nom}# copy running-config tftp://10.255.0.10/${sw.nom}.cfg`,''],['!!!! [OK] 18432 bytes copied','w']];
+  runAction(sess(sw,body,fail,true),'✔ Configuration sauvegardée sur le serveur.',!fail,ok=>{if(ok){bk(sw,me.login);if(!snmpDown(sw))swUp(sw)}log(ok?'Sauvegarde manuelle de la configuration':'Échec sauvegarde : switch injoignable',sw.nom,ok)})}
+function mBk(id){const sw=SWo(id),L=S.backups.map((b,i)=>({b,i})).filter(x=>x.b.sw===id);
+  openM(`<h3>Sauvegardes — ${esc(sw.nom)}</h3><p class="note m0">Une sauvegarde automatique est faite chaque nuit et avant chaque modification.</p>${L.length?`<div class="tbl"><table><thead><tr><th>Date</th><th>Par</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.b.t)}</td><td>${esc(x.b.u)}</td><td><button data-a="cfg" data-v="${x.i}">Voir</button></td></tr>`).join('')}</tbody></table></div>`:'<p>Aucune sauvegarde.</p>'}<div class="btns">${isAd()?`<button data-a="save" data-v="${id}">Nouvelle sauvegarde</button>`:''}<button class="pri" data-a="close">Fermer</button></div>`)}
+function mCfg(i){const b=S.backups[+i],sw=SWo(b.sw);
+  openM(`<h3>Configuration de ${esc(sw.nom)}</h3><p class="mut m0">Sauvegarde du ${esc(b.t)}</p><pre class="cfgpre" id="cfgT">${esc(genCfg(sw))}</pre><div class="btns"><button data-a="bk" data-v="${sw.id}">‹ Retour</button><button class="pri" data-a="copy" data-v="cfgT">Copier</button><button data-a="close">Fermer</button></div>`)}
+
+/* ---------- utilisateurs ---------- */
+function mUser(){
+  openM(`<h3>Ajouter un utilisateur</h3><form id="mForm" novalidate><label>Identifiant<input id="uL" autocomplete="off"></label><label>Nom complet<input id="uN" autocomplete="off"></label>
+  <label>Rôle<select id="uR"><option value="tech">Technicien (lecture seule)</option><option value="admin">Administrateur (tous les droits)</option></select></label>
+  <label>Mot de passe<input id="uP" type="password" autocomplete="new-password"></label></form><div class="err" id="mErr"></div><div class="btns"><button data-a="close">Annuler</button><button class="pri" id="mGo">Créer le compte</button></div>`);
+  const go=()=>{const l=$('#uL').value.trim().toLowerCase(),n=$('#uN').value.trim(),pw=$('#uP').value;
+    if(!/^[a-z0-9._-]{3,}$/.test(l))return err('Identifiant : 3 caractères minimum, lettres, chiffres, point, tiret.');if(S.users.some(u=>u.login===l))return err('Cet identifiant existe déjà.');
+    if(!n)return err('Le nom est obligatoire.');if(pw.length<4)return err('Mot de passe : 4 caractères minimum.');
+    S.users.push({login:l,nom:n,role:$('#uR').value,pw,last:''});log(`Création du compte ${l}`,'Utilisateurs',true);closeM();refresh();toast('Compte créé.')};
+  $('#mForm').onsubmit=e=>{e.preventDefault();go()};$('#mGo').onclick=go}
+function mDelUser(l){const u=S.users.find(x=>x.login===l);if(!u||u.login===me.login)return;
+  if(u.role==='admin'&&S.users.filter(x=>x.role==='admin').length<2)return toast('Impossible : il doit rester au moins un administrateur.');
+  openM(`<h3>Supprimer le compte ${esc(u.login)} ?</h3><p>${esc(u.nom)} ne pourra plus se connecter.</p><div class="btns"><button data-a="close">Annuler</button><button class="danger" id="mGo">Supprimer</button></div>`);
+  $('#mGo').onclick=()=>{S.users=S.users.filter(x=>x!==u);log(`Suppression du compte ${u.login}`,'Utilisateurs',true);closeM();refresh();toast('Compte supprimé.')}}
+
+/* ---------- SNMP ---------- */
+function poll(){const bs=[...document.querySelectorAll('[data-a="poll"]')];bs.forEach(b=>{b.disabled=true;b.dataset.t=b.dataset.t||b.textContent;b.textContent='Interrogation…'});
+  setTimeout(()=>{let ch=0;const back=[],lost=[];S.sws.forEach(sw=>{if(snmpDown(sw)){sw.fails=(sw.fails||0)+1;if(sw.fails>=2&&!sw.ko){sw.ko=true;sw.since=nowStr();lost.push(sw);openOut({kind:'sw',sw:sw.id,nm:sw.nom,start:Date.now()-S.cfg.snmp*6e4,n:S.ports.filter(p=>p.sw===sw.id&&p.client).length,cause:'Non déterminée — lancer un diagnostic'})}}else{if(sw.ko)back.push(sw);swUp(sw)}});
+    S.ports.forEach(p=>{const sw=SWo(p.sw);if(snmpDown(sw)||!p.client||p.admin!=='up')return;if(p.oper==='down'&&Math.random()<.5){p.oper='up';ch++;closeOut(curOut('port',p.id))}else if(p.oper==='up'&&Math.random()<.012){p.oper='down';ch++;openOut({kind:'port',sw:sw.id,p:p.id,c:p.client,nm:`${sw.nom} ${p.sh}`,start:Date.now(),n:1,cause:'Lien client coupé (détecté par SNMP)'})}});
+    S.poll=nowStr();log(`Interrogation SNMP de ${S.sws.length} switchs — ${ch} changement(s) d’état`,'Tous les switchs',true,'système');
+    S.sws.filter(s=>snmpDown(s)).forEach(s=>log(s.ko?`Switch injoignable (SNMP sans réponse, ${s.fails} échecs)`:`SNMP sans réponse (${s.fails}/2) — à confirmer`,s.nom,false,'système'));
+    lost.forEach(s=>log(`Alerte envoyée à l’équipe : ${s.nom} injoignable`,s.nom,true,'système'));
+    const n=runQueue();bs.forEach(b=>{b.disabled=false;b.textContent=b.dataset.t});refresh();
+    toast(n?`${n} résiliation(s) en attente exécutée(s) automatiquement.`:lost.length?`${lost.map(s=>s.nom).join(', ')} déclaré injoignable — alerte envoyée.`:'Interrogation SNMP terminée.')},800)}
+
+/* ---------- session ---------- */
+function signIn(u){me=u;u.last=nowStr();try{sessionStorage.setItem('gls-me',u.login)}catch(e){}log('Connexion au site','—',true,u.login);start()}
+function start(){document.body.classList.remove('out');$('#who').innerHTML=`<button class="thm" data-a="theme" aria-label="Changer de thème"></button><span class="pill">${esc(me.login)} · ${me.role==='admin'?'Administrateur':'Lecture seule'}</span><button data-a="logout">Déconnexion</button><span class="live" title="Serveur de gestion connecté" aria-label="Serveur de gestion connecté"></span>`;$('#navAdmin').hidden=!isAd();route()}
+function logout(){if(me)log('Déconnexion','—',true);me=null;try{sessionStorage.removeItem('gls-me')}catch(e){}$('#ov').hidden=true;document.body.classList.add('out');$('#lP').value='';$('#lE').textContent=''}
+function copyT(id){const t=$('#'+id),v=t.value!==undefined?t.value:t.textContent;const fb=()=>{try{if(t.select)t.select();else{const r=document.createRange();r.selectNodeContents(t);const s=getSelection();s.removeAllRanges();s.addRange(r)}document.execCommand('copy');toast('Copié.')}catch(e){toast('Sélectionnez le texte puis copiez-le.')}};
+  try{navigator.clipboard.writeText(v).then(()=>toast('Copié dans le presse-papiers.'),fb)}catch(e){fb()}}
+
+const AD=new Set(['stopsim','outc','unq','res','react','edit','move','up','down','add','imp','onuform','onudel','swform','swdel','save','useradd','userdel','reset']);
+const H={gsel:v=>{const i=v.indexOf(':'),k=v.slice(0,i),x=v.slice(i+1);$('#gr').hidden=true;$('#gq').value='';if(k==='c')mFiche(+x);else if(k==='s')H.sw(x);else if(k==='o')H.onu(x);else{const p=PT(x);if(p)H.go(`${p.sw}:${x}`)}},
+  ogo:v=>{const o=S.outs.find(x=>x.id===+v);if(o&&SWo(o.sw))H.go(`${o.sw}:${o.p&&PT(o.p)?o.p:''}`);else toast('Cet équipement a été supprimé.')},outc:v=>mOutc(+v),oexp:mOExp,
+  close:closeM,poll,diag:v=>mDiag(+v),impact:v=>mImpact(+v),unq:v=>mUnq(+v),fiche:v=>mFiche(+v),res:v=>mRes(+v),react:v=>mReact(+v),edit:v=>mEdit(+v),move:v=>mMove(+v),
+  go:v=>{const[s,p]=v.split(':');selSw=+s;selPort=p||null;$('#ov').hidden=true;nav('switchs')},port:v=>{selPort=v;rSw()},
+  up:v=>mPort('up',v),down:v=>mPort('down',v),add:v=>mAdd(v||null),onu:v=>{$('#ov').hidden=true;cur='clients';rClients();$('#fOnu').value=v;page=1;nav('clients')},sw:v=>{selSw=+v;selPort=null;$('#ov').hidden=true;nav('switchs')},
+  imp:mImp,exp:mExp,jexp:mJExp,sort:v=>{if(sortK===v)sortD*=-1;else{sortK=v;sortD=v==='nom'?1:-1}page=1;rClients()},pg:v=>{page+=+v;rClients();$('#v-clients').scrollIntoView?.()},
+  onuform:v=>mOnu(v?+v:null),onudel:v=>mDelOnu(+v),swform:v=>mSwF(v?+v:null),swdel:v=>mDelSw(+v),test:v=>mTest(+v),save:v=>mSave(+v),bk:v=>mBk(+v),cfg:mCfg,
+  useradd:mUser,userdel:mDelUser,logout,copy:copyT,demo:v=>signIn(S.users.find(u=>u.login===v)||S.users[0]),
+  stopsim:()=>{S.cfg.down=0;log('Simulation de panne arrêtée','Administration',true);refresh();toast('Simulation arrêtée : relancez une interrogation SNMP pour que le switch redevienne joignable.')},
+  theme:()=>{const n=document.documentElement.classList.contains('dk')?'light':'dark';setTh(n);try{localStorage.setItem('gls-theme',n)}catch(e){}toast(n==='dark'?'Thème sombre activé.':'Thème clair activé.')},
+  reset:()=>{const l=me.login;S=gen();migrate();save();me=S.users.find(u=>u.login===l)||S.users[0];selPort=null;page=1;refresh();toast('Démo réinitialisée.')}};
+document.addEventListener('click',e=>{if(!e.target.closest('.gs'))$('#gr').hidden=true;if(e.target===$('#ov'))return closeM();const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+  if(AD.has(a)&&!isAd())return toast('Action réservée aux administrateurs.');if(H[a])H[a](b.dataset.v??'')});
+document.addEventListener('keydown',e=>{if(me&&$('#ov').hidden&&((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'||e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))){e.preventDefault();$('#gq').focus();$('#gq').select();return}if(e.key==='Escape')return closeM();
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('node')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+$('#lF').addEventListener('submit',e=>{e.preventDefault();const l=$('#lU').value.trim().toLowerCase(),u=S.users.find(x=>x.login===l&&x.pw===$('#lP').value);if(!u){$('#lE').textContent='Identifiant ou mot de passe incorrect.';return}signIn(u)});
+$('#fDeb').innerHTML+=debOpts('').replace(' selected','');
+['#q','#fType','#fStat','#fOnu','#fDeb'].forEach(s=>$(s).addEventListener('input',()=>{page=1;rClients()}));
+['#jq','#jr'].forEach(s=>$(s).addEventListener('input',rJour));
+['#oWin','#oq','#ot','#os'].forEach(s=>$(s).addEventListener('input',rPannes));
+$('#gq').addEventListener('input',gSearch);$('#gq').addEventListener('focus',gSearch);
+$('#gq').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();gMove(1)}else if(e.key==='ArrowUp'){e.preventDefault();gMove(-1)}else if(e.key==='Enter'){e.preventDefault();const b=$('#gr').querySelectorAll('button');(b[gi]||b[0])?.click()}else if(e.key==='Escape'){$('#gr').hidden=true;e.stopPropagation()}});
+$('#swSel').addEventListener('change',e=>{selSw=+e.target.value;selPort=null;rSw()});
+$('#cfgF').addEventListener('submit',e=>{e.preventDefault();const u=$('#cUser').value.trim(),sv=Math.min(100,Math.max(50,+$('#cSeuil').value||85));if(!u)return toast('Le compte SSH est obligatoire.');
+  Object.assign(S.cfg,{user:u,snmp:+$('#cSnmp').value,seuil:sv,bk:$('#cBk').checked,down:+$('#cDown').value,dt:$('#cDt').value});log('Modification des paramètres','Administration',true);refresh();toast('Paramètres enregistrés.')});
+addEventListener('hashchange',route);
+{let t='light';try{t=localStorage.getItem('gls-theme')||'light'}catch(e){}setTh(t)}
+load();
+let sl=null;try{sl=sessionStorage.getItem('gls-me')}catch(e){}
+const su=sl&&S.users.find(u=>u.login===sl);if(su){me=su;start()}
+}
+</script>
+</body></html>
